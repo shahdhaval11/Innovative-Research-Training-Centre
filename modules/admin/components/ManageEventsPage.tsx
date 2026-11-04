@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, Eye, Pencil, Plus, Send, Trash2 } from "lucide-react";
+import { Award, CalendarDays, Eye, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import clsx from "clsx";
 import { toast } from "react-toastify";
 import { useAppDispatch, useAppSelector } from "@/lib/redux/hooks";
@@ -16,6 +16,7 @@ import {
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
 import EventFormModal, { type EventFormValues } from "./EventFormModal";
 import EventViewModal from "./EventViewModal";
+import SendCertificateModal from "./SendCertificateModal";
 import SendMeetingLinkModal from "./SendMeetingLinkModal";
 import { formatEventDateTime, formatEventFees } from "./eventFormat";
 
@@ -30,6 +31,8 @@ export default function ManageEventsPage() {
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [meetingOpen, setMeetingOpen] = useState(false);
+  // Completed events (already ended), captured when the certificate modal opens.
+  const [certificateEvents, setCertificateEvents] = useState<ManagedEvent[] | null>(null);
 
   useEffect(() => {
     dispatch(fetchEvents());
@@ -116,6 +119,17 @@ export default function ManageEventsPage() {
           >
             <Send className="h-4 w-4" />
             Send meeting link
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const now = Date.now();
+              setCertificateEvents(items.filter((item) => new Date(item.endAt).getTime() < now));
+            }}
+            className="inline-flex items-center gap-2 rounded-md border border-primary-600 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
+          >
+            <Award className="h-4 w-4" />
+            Send Certificate
           </button>
           <button
             type="button"
@@ -253,6 +267,13 @@ export default function ManageEventsPage() {
         <SendMeetingLinkModal
           events={items.filter((item) => item.status === "active")}
           onClose={() => setMeetingOpen(false)}
+        />
+      )}
+
+      {certificateEvents && (
+        <SendCertificateModal
+          events={certificateEvents}
+          onClose={() => setCertificateEvents(null)}
         />
       )}
 

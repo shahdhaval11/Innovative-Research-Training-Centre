@@ -267,3 +267,14 @@ export async function getActiveEventById(id: string): Promise<ManagedEvent | nul
 
   return doc ? toManagedEvent(doc) : null;
 }
+
+// Any status; used by admin actions on events that may already be inactive (e.g. certificates).
+export async function getEventById(id: string): Promise<ManagedEvent | null> {
+  if (!ObjectId.isValid(id)) return null;
+
+  const doc = await (await getDb())
+    .collection<EventDocument>(EVENTS_COLLECTION_NAME)
+    .findOne({ _id: new ObjectId(id) });
+
+  return doc ? toManagedEvent(doc) : null;
+}

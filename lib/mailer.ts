@@ -22,19 +22,27 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
+export type MailAttachment = {
+  filename: string;
+  content: Buffer | Uint8Array;
+  contentType: string;
+};
+
 export type MailMessage = {
   to: string;
   subject: string;
   html: string;
   text: string;
+  attachments?: MailAttachment[];
 };
 
-export async function sendMail({ to, subject, html, text }: MailMessage): Promise<void> {
+export async function sendMail({ to, subject, html, text, attachments }: MailMessage): Promise<void> {
   await getTransporter().sendMail({
     from: `"NanoNova Research and Training Centre" <${process.env.SMTP_USER}>`,
     to,
     subject,
     html,
     text,
+    attachments: attachments?.map((a) => ({ ...a, content: Buffer.from(a.content) })),
   });
 }

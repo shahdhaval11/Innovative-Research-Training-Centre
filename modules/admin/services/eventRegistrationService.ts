@@ -49,6 +49,16 @@ export async function getEventRegistrations(): Promise<EventRegistration[]> {
   return docs.map(toRegistration);
 }
 
+export async function getEventRegistrationsByEvent(eventId: string): Promise<EventRegistration[]> {
+  const docs = await (await getDb())
+    .collection<EventRegistrationDocument>(EVENT_REGISTRATION_COLLECTION_NAME)
+    .find({ eventId })
+    .sort({ fullName: 1 })
+    .toArray();
+
+  return docs.map(toRegistration);
+}
+
 export async function deleteEventRegistration(id: string): Promise<boolean> {
   if (!ObjectId.isValid(id)) return false;
 
