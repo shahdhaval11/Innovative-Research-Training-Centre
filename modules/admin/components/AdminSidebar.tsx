@@ -10,6 +10,7 @@ import {
   Users,
   MessageSquare,
   CalendarDays,
+  Images,
   LogOut,
   ChevronDown,
   Menu,
@@ -30,6 +31,41 @@ const ADVISORY_NAV_ITEM = {
   label: "Manage Advisory Member",
   icon: Users,
 };
+
+const GALLERY_NAV_ITEM = {
+  href: "/admin/gallery",
+  label: "Manage Gallery",
+  icon: Images,
+};
+
+type NavItem = { href: string; label: string; icon: LucideIcon };
+
+function NavLink({
+  item: { href, label, icon: Icon },
+  pathname,
+  onNavigate,
+}: {
+  item: NavItem;
+  pathname: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      className={clsx(
+        "flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
+        // Sub-pages (e.g. /admin/gallery/<album>) keep their section highlighted.
+        pathname === href || pathname.startsWith(`${href}/`)
+          ? "bg-primary-600 text-white"
+          : "text-secondary-200 hover:bg-white/10 hover:text-white",
+      )}
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </Link>
+  );
+}
 
 type NavGroup = {
   label: string;
@@ -123,43 +159,17 @@ function SidebarContent({
   return (
     <>
       <nav className="flex-1 space-y-1 overflow-y-auto px-4">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href;
-          return (
-            <Link
-              key={href}
-              href={href}
-              onClick={onNavigate}
-              className={clsx(
-                "flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-                active
-                  ? "bg-primary-600 text-white"
-                  : "text-secondary-200 hover:bg-white/10 hover:text-white",
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </Link>
-          );
-        })}
+        {NAV_ITEMS.map((item) => (
+          <NavLink key={item.href} item={item} pathname={pathname} onNavigate={onNavigate} />
+        ))}
 
         <NavGroupMenu menu={INTERNSHIP_MENU} pathname={pathname} onNavigate={onNavigate} />
 
-        <Link
-          href={ADVISORY_NAV_ITEM.href}
-          onClick={onNavigate}
-          className={clsx(
-            "flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors",
-            pathname === ADVISORY_NAV_ITEM.href
-              ? "bg-primary-600 text-white"
-              : "text-secondary-200 hover:bg-white/10 hover:text-white",
-          )}
-        >
-          <ADVISORY_NAV_ITEM.icon className="h-4 w-4" />
-          {ADVISORY_NAV_ITEM.label}
-        </Link>
+        <NavLink item={ADVISORY_NAV_ITEM} pathname={pathname} onNavigate={onNavigate} />
 
         <NavGroupMenu menu={EVENTS_MENU} pathname={pathname} onNavigate={onNavigate} />
+
+        <NavLink item={GALLERY_NAV_ITEM} pathname={pathname} onNavigate={onNavigate} />
       </nav>
 
       <div className="border-t border-white/10 p-4">

@@ -1,5 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import advisoryMembersReducer from "./slices/advisoryMembersSlice";
+import albumsReducer from "./slices/albumsSlice";
+import albumMediaReducer from "./slices/albumMediaSlice";
 import dashboardReducer from "./slices/dashboardSlice";
 import durationsReducer from "./slices/durationsSlice";
 import enquiriesReducer from "./slices/enquiriesSlice";
@@ -12,6 +14,8 @@ import internshipRegistrationsReducer from "./slices/internshipRegistrationsSlic
 export const store = configureStore({
   reducer: {
     advisoryMembers: advisoryMembersReducer,
+    albums: albumsReducer,
+    albumMedia: albumMediaReducer,
     dashboard: dashboardReducer,
     durations: durationsReducer,
     enquiries: enquiriesReducer,
