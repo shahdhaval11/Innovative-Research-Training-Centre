@@ -73,9 +73,54 @@ export async function getAlbums(): Promise<Album[]> {
   const docs = await db
     .collection<AlbumDocument>(ALBUM_COLLECTION_NAME)
     .find({})
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
     .toArray();
   return docs.map(toAlbum);
+}
+
+export type AlbumPage = {
+  albums: Album[];
+  total: number; // albums matching the search, across all pages
+  page: number; // 1-based, clamped to the pages that exist
+  totalPages: number;
+};
+
+const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// One page of albums, newest first. Every word of `query` must appear in the title
+// or the description (case-insensitive).
+export async function getAlbumsPage({
+  page,
+  pageSize,
+  query = "",
+}: {
+  page: number;
+  pageSize: number;
+  query?: string;
+}): Promise<AlbumPage> {
+  const words = query.trim().split(/\s+/).filter(Boolean).slice(0, 10);
+  const filter = words.length
+    ? {
+        $and: words.map((word) => {
+          const pattern = new RegExp(escapeRegex(word), "i");
+          return { $or: [{ title: pattern }, { description: pattern }] };
+        }),
+      }
+    : {};
+
+  const collection = (await getDb()).collection<AlbumDocument>(ALBUM_COLLECTION_NAME);
+  const total = await collection.countDocuments(filter);
+  const totalPages = Math.max(Math.ceil(total / pageSize), 1);
+  const current = Math.min(Math.max(Math.floor(page) || 1, 1), totalPages);
+
+  const docs = await collection
+    .find(filter)
+    .sort({ createdAt: -1, _id: -1 })
+    .skip((current - 1) * pageSize)
+    .limit(pageSize)
+    .toArray();
+
+  return { albums: docs.map(toAlbum), total, page: current, totalPages };
 }
 
 export async function getAlbum(id: string): Promise<Album | null> {

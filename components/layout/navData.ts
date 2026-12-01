@@ -43,6 +43,12 @@ export const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
+    label: "Gallery",
+    href: "/gallery",
+  },
+  // Hidden for now; uncomment to show in the menu again.
+  /*
+  {
     label: "Programs",
     href: "/programs",
     columns: [
@@ -84,6 +90,7 @@ export const NAV_ITEMS: NavItem[] = [
     ],
     cta: { label: "View All Programs", href: "/programs" },
   },
+  */
   {
     label: "Internship",
     href: "/internship",
@@ -97,6 +104,8 @@ export const NAV_ITEMS: NavItem[] = [
       },
     ],
   },
+  // Hidden for now; uncomment to show in the menu again.
+  /*
   {
     label: "Research & Dissertation",
     shortLabel: "Research",
@@ -319,6 +328,7 @@ export const NAV_ITEMS: NavItem[] = [
       },
     ],
   },
+  */
   {
     label: "Contact Us",
     href: "/contactus",
