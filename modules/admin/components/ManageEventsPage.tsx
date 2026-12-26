@@ -13,6 +13,8 @@ import {
   updateEvent,
   type ManagedEvent,
 } from "@/lib/redux/slices/eventsSlice";
+import { DEFAULT_PAGE_LIMIT } from "@/lib/pagination";
+import AdminPagination from "./AdminPagination";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
 import EventFormModal, { type EventFormValues } from "./EventFormModal";
 import EventViewModal from "./EventViewModal";
@@ -22,7 +24,7 @@ import { formatEventDateTime, formatEventFees } from "./eventFormat";
 
 export default function ManageEventsPage() {
   const dispatch = useAppDispatch();
-  const { items, status, error } = useAppSelector((state) => state.events);
+  const { items, pagination, status, error } = useAppSelector((state) => state.events);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ManagedEvent | null>(null);
   const [saving, setSaving] = useState(false);
@@ -31,12 +33,19 @@ export default function ManageEventsPage() {
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [meetingOpen, setMeetingOpen] = useState(false);
-  // Completed events (already ended), captured when the certificate modal opens.
-  const [certificateEvents, setCertificateEvents] = useState<ManagedEvent[] | null>(null);
+  const [certificateOpen, setCertificateOpen] = useState(false);
 
   useEffect(() => {
-    dispatch(fetchEvents());
+    dispatch(fetchEvents({ page: 1, limit: DEFAULT_PAGE_LIMIT }));
   }, [dispatch]);
+
+  function loadPage(page: number) {
+    dispatch(fetchEvents({ page, limit: pagination.limit }));
+  }
+
+  // First load (nothing to show yet) vs. changing pages (keep the current rows visible).
+  const isInitialLoading = status === "loading" && items.length === 0;
+  const isPageLoading = status === "loading" && items.length > 0;
 
   function openForm(event: ManagedEvent | null) {
     setEditing(event);
@@ -63,6 +72,8 @@ export default function ManageEventsPage() {
       } else {
         await dispatch(createEvent(formData)).unwrap();
         toast.success("Event added.");
+        // Back to the first page so the list reflects the new event.
+        loadPage(1);
       }
       setFormOpen(false);
     } catch (err) {
@@ -93,6 +104,8 @@ export default function ManageEventsPage() {
       await dispatch(deleteEvent(deleting.id)).unwrap();
       toast.success("Event deleted.");
       setDeleting(null);
+      // Refill this page from the server; it steps back a page if this one is now empty.
+      loadPage(pagination.page);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete event.");
     } finally {
@@ -122,10 +135,7 @@ export default function ManageEventsPage() {
           </button>
           <button
             type="button"
-            onClick={() => {
-              const now = Date.now();
-              setCertificateEvents(items.filter((item) => new Date(item.endAt).getTime() < now));
-            }}
+            onClick={() => setCertificateOpen(true)}
             className="inline-flex items-center gap-2 rounded-md border border-primary-600 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
           >
             <Award className="h-4 w-4" />
@@ -143,7 +153,7 @@ export default function ManageEventsPage() {
       </div>
 
       <div className="overflow-hidden rounded-lg border border-secondary-100 bg-white shadow-sm">
-        {status === "loading" && <p className="p-6 text-sm text-secondary-500">Loading events…</p>}
+        {isInitialLoading && <p className="p-6 text-sm text-secondary-500">Loading events…</p>}
 
         {status === "failed" && (
           <p className="p-6 text-sm text-red-600">{error ?? "Failed to load events."}</p>
@@ -156,101 +166,112 @@ export default function ManageEventsPage() {
           </div>
         )}
 
-        {status === "succeeded" && items.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-secondary-100 bg-secondary-50 text-xs tracking-wide text-secondary-500 uppercase">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Banner</th>
-                  <th className="px-5 py-3 font-semibold">Type</th>
-                  <th className="px-5 py-3 font-semibold">Title</th>
-                  <th className="px-5 py-3 font-semibold">Starts</th>
-                  <th className="px-5 py-3 font-semibold">Ends</th>
-                  <th className="px-5 py-3 font-semibold">Fees</th>
-                  <th className="px-5 py-3 font-semibold">Status</th>
-                  <th className="px-5 py-3 font-semibold">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-secondary-100">
-                {items.map((item) => {
-                  const enabled = item.status === "active";
-                  return (
-                    <tr key={item.id} className="hover:bg-secondary-50">
-                      <td className="px-5 py-3">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={item.banner} alt="" className="h-10 w-16 rounded object-cover" />
-                      </td>
-                      <td className="px-5 py-3 text-secondary-600">{item.type}</td>
-                      <td className="px-5 py-3 font-medium text-secondary-800">{item.title}</td>
-                      <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
-                        {formatEventDateTime(item.startAt)}
-                      </td>
-                      <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
-                        {formatEventDateTime(item.endAt)}
-                      </td>
-                      <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
-                        {formatEventFees(item.fees)}
-                      </td>
-                      <td className="px-5 py-3">
-                        <div className="flex items-center gap-2">
+        {status !== "failed" && items.length > 0 && (
+          <>
+            <div
+              className={`overflow-x-auto transition-opacity ${isPageLoading ? "pointer-events-none opacity-50" : ""}`}
+              aria-busy={isPageLoading}
+            >
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-secondary-100 bg-secondary-50 text-xs tracking-wide text-secondary-500 uppercase">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">Banner</th>
+                    <th className="px-5 py-3 font-semibold">Type</th>
+                    <th className="px-5 py-3 font-semibold">Title</th>
+                    <th className="px-5 py-3 font-semibold">Starts</th>
+                    <th className="px-5 py-3 font-semibold">Ends</th>
+                    <th className="px-5 py-3 font-semibold">Fees</th>
+                    <th className="px-5 py-3 font-semibold">Status</th>
+                    <th className="px-5 py-3 font-semibold">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-secondary-100">
+                  {items.map((item) => {
+                    const enabled = item.status === "active";
+                    return (
+                      <tr key={item.id} className="hover:bg-secondary-50">
+                        <td className="px-5 py-3">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={item.banner} alt="" className="h-10 w-16 rounded object-cover" />
+                        </td>
+                        <td className="px-5 py-3 text-secondary-600">{item.type}</td>
+                        <td className="px-5 py-3 font-medium text-secondary-800">{item.title}</td>
+                        <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
+                          {formatEventDateTime(item.startAt)}
+                        </td>
+                        <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
+                          {formatEventDateTime(item.endAt)}
+                        </td>
+                        <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
+                          {formatEventFees(item.fees)}
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={enabled}
+                              aria-label={`${enabled ? "Deactivate" : "Activate"} ${item.title}`}
+                              disabled={togglingId === item.id}
+                              onClick={() => handleToggle(item)}
+                              className={clsx(
+                                "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-60",
+                                enabled ? "bg-primary-600" : "bg-secondary-300",
+                              )}
+                            >
+                              <span
+                                className={clsx(
+                                  "inline-block h-4 w-4 rounded-full bg-white shadow transition-transform",
+                                  enabled ? "translate-x-4.5" : "translate-x-0.5",
+                                )}
+                              />
+                            </button>
+                            <span className="text-xs text-secondary-600">
+                              {enabled ? "Active" : "Inactive"}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 text-right whitespace-nowrap">
                           <button
                             type="button"
-                            role="switch"
-                            aria-checked={enabled}
-                            aria-label={`${enabled ? "Deactivate" : "Activate"} ${item.title}`}
-                            disabled={togglingId === item.id}
-                            onClick={() => handleToggle(item)}
-                            className={clsx(
-                              "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-60",
-                              enabled ? "bg-primary-600" : "bg-secondary-300",
-                            )}
+                            onClick={() => setViewing(item)}
+                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
                           >
-                            <span
-                              className={clsx(
-                                "inline-block h-4 w-4 rounded-full bg-white shadow transition-transform",
-                                enabled ? "translate-x-4.5" : "translate-x-0.5",
-                              )}
-                            />
+                            <Eye className="h-3.5 w-3.5" />
+                            View
                           </button>
-                          <span className="text-xs text-secondary-600">
-                            {enabled ? "Active" : "Inactive"}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-5 py-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setViewing(item)}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          View
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openForm(item)}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(item)}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                          <button
+                            type="button"
+                            onClick={() => openForm(item)}
+                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleting(item)}
+                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <AdminPagination
+              pagination={pagination}
+              onPageChange={loadPage}
+              disabled={isPageLoading}
+              itemLabel="events"
+            />
+          </>
         )}
       </div>
 
@@ -263,19 +284,9 @@ export default function ManageEventsPage() {
         />
       )}
 
-      {meetingOpen && (
-        <SendMeetingLinkModal
-          events={items.filter((item) => item.status === "active")}
-          onClose={() => setMeetingOpen(false)}
-        />
-      )}
+      {meetingOpen && <SendMeetingLinkModal onClose={() => setMeetingOpen(false)} />}
 
-      {certificateEvents && (
-        <SendCertificateModal
-          events={certificateEvents}
-          onClose={() => setCertificateEvents(null)}
-        />
-      )}
+      {certificateOpen && <SendCertificateModal onClose={() => setCertificateOpen(false)} />}
 
       {viewing && <EventViewModal event={viewing} onClose={() => setViewing(null)} />}
 

@@ -1,17 +1,24 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getAdminSession } from "@/lib/adminSession";
+import { parsePaginationParams } from "@/lib/pagination";
 import { parseAlbumFormData } from "@/modules/admin/services/albumForm";
-import { createAlbum, getAlbums } from "@/modules/admin/services/albumService";
+import { createAlbum, getAlbumsPage } from "@/modules/admin/services/albumService";
 
-export async function GET() {
+// GET /api/admin/albums?page=1&limit=10
+export async function GET(request: NextRequest) {
   const session = await getAdminSession();
 
   if (!session) {
     return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
   }
 
-  const albums = await getAlbums();
-  return NextResponse.json({ albums });
+  // Same query as the public gallery (newest first, page clamped into range).
+  const { page, limit } = parsePaginationParams(request.nextUrl.searchParams);
+  const result = await getAlbumsPage({ page, pageSize: limit });
+  return NextResponse.json({
+    albums: result.albums,
+    pagination: { page: result.page, limit, total: result.total, totalPages: result.totalPages },
+  });
 }
 
 export async function POST(request: Request) {

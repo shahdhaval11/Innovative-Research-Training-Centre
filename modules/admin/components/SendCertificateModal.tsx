@@ -3,26 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import { Eye, Send, X } from "lucide-react";
 import { toast } from "react-toastify";
-import type { ManagedEvent } from "@/lib/redux/slices/eventsSlice";
 import {
   CERTIFICATE_HEIGHT,
   CERTIFICATE_WIDTH,
   buildCertificateHtml,
 } from "@/modules/admin/services/certificateTemplate";
 import type { EventRegistration } from "@/lib/redux/slices/eventRegistrationsSlice";
+import { useEventOptions } from "./useEventOptions";
 
 const FIELD =
   "w-full rounded-md border border-secondary-200 px-3 py-2 text-sm text-secondary-800 outline-none focus:border-primary-600";
 
 type LoadState = "idle" | "loading" | "succeeded" | "failed";
 
-export default function SendCertificateModal({
-  events,
-  onClose,
-}: {
-  events: ManagedEvent[];
-  onClose: () => void;
-}) {
+export default function SendCertificateModal({ onClose }: { onClose: () => void }) {
+  const { events, loading: eventsLoading, error: eventsError } = useEventOptions("completed");
   const [eventId, setEventId] = useState("");
   const [registrations, setRegistrations] = useState<EventRegistration[]>([]);
   const [state, setState] = useState<LoadState>("idle");
@@ -140,16 +135,18 @@ export default function SendCertificateModal({
             <select
               value={eventId}
               onChange={(e) => handleSelect(e.target.value)}
+              disabled={eventsLoading}
               className={FIELD}
             >
-              <option value="">Select event / workshop</option>
+              <option value="">{eventsLoading ? "Loading…" : "Select event / workshop"}</option>
               {events.map((event) => (
                 <option key={event.id} value={event.id}>
                   {event.title} ({event.type})
                 </option>
               ))}
             </select>
-            {events.length === 0 && (
+            {eventsError && <p className="mt-1 text-xs text-red-600">{eventsError}</p>}
+            {!eventsLoading && !eventsError && events.length === 0 && (
               <p className="mt-1 text-xs text-secondary-400">
                 No completed event or workshop found.
               </p>

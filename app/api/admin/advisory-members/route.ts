@@ -1,20 +1,22 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getAdminSession } from "@/lib/adminSession";
+import { parsePaginationParams } from "@/lib/pagination";
 import { parseAdvisoryMemberFormData } from "@/modules/admin/services/advisoryMemberForm";
 import {
   createAdvisoryMember,
-  getAdvisoryMembers,
+  getAdvisoryMembersPage,
 } from "@/modules/admin/services/advisoryMemberService";
 
-export async function GET() {
+// GET /api/admin/advisory-members?page=1&limit=10
+export async function GET(request: NextRequest) {
   const session = await getAdminSession();
 
   if (!session) {
     return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
   }
 
-  const members = await getAdvisoryMembers();
-  return NextResponse.json({ members });
+  const result = await getAdvisoryMembersPage(parsePaginationParams(request.nextUrl.searchParams));
+  return NextResponse.json(result);
 }
 
 export async function POST(request: Request) {

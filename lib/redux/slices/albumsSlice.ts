@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { DEFAULT_PAGE_LIMIT, type PaginationMeta } from "@/lib/pagination";
 
 export type Album = {
   id: string;
@@ -11,26 +12,35 @@ export type Album = {
 
 type AlbumsState = {
   items: Album[];
+  pagination: PaginationMeta;
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null;
+  // Id of the latest fetch, so a slower response for an older page can't overwrite a newer one.
+  currentRequestId: string | null;
 };
 
 const initialState: AlbumsState = {
   items: [],
+  pagination: { page: 1, limit: DEFAULT_PAGE_LIMIT, total: 0, totalPages: 1 },
   status: "idle",
   error: null,
+  currentRequestId: null,
 };
 
-export const fetchAlbums = createAsyncThunk("albums/fetch", async () => {
-  const res = await fetch("/api/admin/albums");
-  const data = await res.json();
+export const fetchAlbums = createAsyncThunk(
+  "albums/fetch",
+  async ({ page = 1, limit = DEFAULT_PAGE_LIMIT }: { page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`/api/admin/albums?${params}`);
+    const data = await res.json();
 
-  if (!res.ok) {
-    throw new Error(data.message ?? "Failed to load albums.");
-  }
+    if (!res.ok) {
+      throw new Error(data.message ?? "Failed to load albums.");
+    }
 
-  return data.albums as Album[];
-});
+    return data as { albums: Album[]; pagination: PaginationMeta };
+  },
+);
 
 export const createAlbum = createAsyncThunk("albums/create", async (formData: FormData) => {
   const res = await fetch("/api/admin/albums", { method: "POST", body: formData });
@@ -74,21 +84,25 @@ const albumsSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchAlbums.pending, (state) => {
+      .addCase(fetchAlbums.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.currentRequestId = action.meta.requestId;
       })
       .addCase(fetchAlbums.fulfilled, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "succeeded";
-        state.items = action.payload;
+        state.items = action.payload.albums;
+        state.pagination = action.payload.pagination;
+        state.currentRequestId = null;
       })
       .addCase(fetchAlbums.rejected, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "failed";
         state.error = action.error.message ?? "Failed to load albums.";
+        state.currentRequestId = null;
       })
-      .addCase(createAlbum.fulfilled, (state, action) => {
-        state.items.unshift(action.payload);
-      })
+      // After a create the page refetches page 1 (newest first), so nothing to merge here.
       .addCase(updateAlbum.fulfilled, (state, action) => {
         const index = state.items.findIndex((item) => item.id === action.payload.id);
         if (index !== -1) {

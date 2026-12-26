@@ -1,22 +1,24 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getAdminSession } from "@/lib/adminSession";
+import { parsePaginationParams } from "@/lib/pagination";
 import { parseInternshipFormData } from "@/modules/admin/services/internshipForm";
 import { internshipDurationExists } from "@/modules/admin/services/durationService";
 import {
   DuplicateSlugError,
   createInternship,
-  getInternships,
+  getInternshipsPage,
 } from "@/modules/admin/services/internshipService";
 
-export async function GET() {
+// GET /api/admin/internships?page=1&limit=10
+export async function GET(request: NextRequest) {
   const session = await getAdminSession();
 
   if (!session) {
     return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
   }
 
-  const internships = await getInternships();
-  return NextResponse.json({ internships });
+  const result = await getInternshipsPage(parsePaginationParams(request.nextUrl.searchParams));
+  return NextResponse.json(result);
 }
 
 export async function POST(request: Request) {

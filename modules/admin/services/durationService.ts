@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
+import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
 
 export const DURATION_COLLECTION_NAME = "duration";
 
@@ -45,6 +46,26 @@ export async function getDurations(type?: DurationType): Promise<Duration[]> {
     .toArray();
 
   return docs.map(toDuration);
+}
+
+// One page of durations for the Manage Duration table, newest first.
+export async function getDurationsPage(
+  params: PaginationParams,
+  type?: DurationType,
+): Promise<{ durations: Duration[]; pagination: PaginationMeta }> {
+  const collection = (await getDb()).collection<DurationDocument>(DURATION_COLLECTION_NAME);
+  const filter = type ? { type } : {};
+  const total = await collection.countDocuments(filter);
+  const { skip, ...pagination } = resolvePagination(total, params);
+
+  const docs = await collection
+    .find(filter)
+    .sort({ createdAt: -1, _id: -1 })
+    .skip(skip)
+    .limit(pagination.limit)
+    .toArray();
+
+  return { durations: docs.map(toDuration), pagination };
 }
 
 export async function createDuration(data: {

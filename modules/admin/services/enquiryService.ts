@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
+import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
 
 export const ENQUIRIES_COLLECTION_NAME = "nano_enquiries";
 
@@ -46,15 +47,22 @@ function toEnquiry(doc: EnquiryDocument): Enquiry {
   };
 }
 
-export async function getEnquiries(): Promise<Enquiry[]> {
-  const db = await getDb();
-  const docs = await db
-    .collection<EnquiryDocument>(ENQUIRIES_COLLECTION_NAME)
+// One page of enquiries, newest first.
+export async function getEnquiriesPage(
+  params: PaginationParams,
+): Promise<{ enquiries: Enquiry[]; pagination: PaginationMeta }> {
+  const collection = (await getDb()).collection<EnquiryDocument>(ENQUIRIES_COLLECTION_NAME);
+  const total = await collection.countDocuments({});
+  const { skip, ...pagination } = resolvePagination(total, params);
+
+  const docs = await collection
     .find({})
-    .sort({ createdAt: -1 })
+    .sort({ createdAt: -1, _id: -1 })
+    .skip(skip)
+    .limit(pagination.limit)
     .toArray();
 
-  return docs.map(toEnquiry);
+  return { enquiries: docs.map(toEnquiry), pagination };
 }
 
 export async function getUnseenEnquiriesCount(): Promise<number> {

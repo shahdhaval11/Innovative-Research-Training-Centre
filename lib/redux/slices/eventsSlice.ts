@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { DEFAULT_PAGE_LIMIT, type PaginationMeta } from "@/lib/pagination";
 
 export type EventType = "Event" | "Workshop";
 export type EventStatus = "active" | "inactive";
@@ -17,28 +18,40 @@ export type ManagedEvent = {
   status: EventStatus;
 };
 
+// Minimal event shape for dropdowns (see GET /api/admin/events/options).
+export type EventOption = Pick<ManagedEvent, "id" | "type" | "title" | "startAt" | "endAt" | "status">;
+
 type EventsState = {
   items: ManagedEvent[];
+  pagination: PaginationMeta;
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null;
+  // Id of the latest fetch, so a slower response for an older page can't overwrite a newer one.
+  currentRequestId: string | null;
 };
 
 const initialState: EventsState = {
   items: [],
+  pagination: { page: 1, limit: DEFAULT_PAGE_LIMIT, total: 0, totalPages: 1 },
   status: "idle",
   error: null,
+  currentRequestId: null,
 };
 
-export const fetchEvents = createAsyncThunk("events/fetch", async () => {
-  const res = await fetch("/api/admin/events");
-  const data = await res.json();
+export const fetchEvents = createAsyncThunk(
+  "events/fetch",
+  async ({ page = 1, limit = DEFAULT_PAGE_LIMIT }: { page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`/api/admin/events?${params}`);
+    const data = await res.json();
 
-  if (!res.ok) {
-    throw new Error(data.message ?? "Failed to load events.");
-  }
+    if (!res.ok) {
+      throw new Error(data.message ?? "Failed to load events.");
+    }
 
-  return data.events as ManagedEvent[];
-});
+    return data as { events: ManagedEvent[]; pagination: PaginationMeta };
+  },
+);
 
 export const createEvent = createAsyncThunk("events/create", async (formData: FormData) => {
   const res = await fetch("/api/admin/events", { method: "POST", body: formData });
@@ -107,21 +120,25 @@ const eventsSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchEvents.pending, (state) => {
+      .addCase(fetchEvents.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.currentRequestId = action.meta.requestId;
       })
       .addCase(fetchEvents.fulfilled, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "succeeded";
-        state.items = action.payload;
+        state.items = action.payload.events;
+        state.pagination = action.payload.pagination;
+        state.currentRequestId = null;
       })
       .addCase(fetchEvents.rejected, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "failed";
         state.error = action.error.message ?? "Failed to load events.";
+        state.currentRequestId = null;
       })
-      .addCase(createEvent.fulfilled, (state, action) => {
-        state.items.unshift(action.payload);
-      })
+      // After a create the page refetches page 1, so nothing to merge here.
       .addCase(updateEvent.fulfilled, (state, action) => replaceItem(state, action.payload))
       .addCase(setEventStatus.fulfilled, (state, action) => replaceItem(state, action.payload))
       .addCase(deleteEvent.fulfilled, (state, action) => {

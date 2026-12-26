@@ -12,6 +12,8 @@ import {
   updateAlbum,
   type Album,
 } from "@/lib/redux/slices/albumsSlice";
+import { DEFAULT_PAGE_LIMIT } from "@/lib/pagination";
+import AdminPagination from "./AdminPagination";
 import AlbumFormModal, { type AlbumFormState } from "./AlbumFormModal";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
 
@@ -25,7 +27,7 @@ function formatDate(value: string): string {
 
 export default function ManageGalleryPage() {
   const dispatch = useAppDispatch();
-  const { items, status, error } = useAppSelector((state) => state.albums);
+  const { items, pagination, status, error } = useAppSelector((state) => state.albums);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Album | null>(null);
   const [saving, setSaving] = useState(false);
@@ -33,8 +35,16 @@ export default function ManageGalleryPage() {
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   useEffect(() => {
-    dispatch(fetchAlbums());
+    dispatch(fetchAlbums({ page: 1, limit: DEFAULT_PAGE_LIMIT }));
   }, [dispatch]);
+
+  function loadPage(page: number) {
+    dispatch(fetchAlbums({ page, limit: pagination.limit }));
+  }
+
+  // First load (nothing to show yet) vs. changing pages (keep the current rows visible).
+  const isInitialLoading = status === "loading" && items.length === 0;
+  const isPageLoading = status === "loading" && items.length > 0;
 
   function openForm(album: Album | null) {
     setEditing(album);
@@ -55,6 +65,8 @@ export default function ManageGalleryPage() {
       } else {
         await dispatch(createAlbum(formData)).unwrap();
         toast.success("Album created.");
+        // Newest first, so the new album is at the top of page 1.
+        loadPage(1);
       }
       setFormOpen(false);
     } catch (err) {
@@ -72,6 +84,8 @@ export default function ManageGalleryPage() {
       await dispatch(deleteAlbum(deleting.id)).unwrap();
       toast.success("Album deleted.");
       setDeleting(null);
+      // Refill this page from the server; it steps back a page if this one is now empty.
+      loadPage(pagination.page);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete album.");
     } finally {
@@ -101,7 +115,7 @@ export default function ManageGalleryPage() {
       </div>
 
       <div className="overflow-hidden rounded-lg border border-secondary-100 bg-white shadow-sm">
-        {status === "loading" && <p className="p-6 text-sm text-secondary-500">Loading albums…</p>}
+        {isInitialLoading && <p className="p-6 text-sm text-secondary-500">Loading albums…</p>}
 
         {status === "failed" && (
           <p className="p-6 text-sm text-red-600">{error ?? "Failed to load albums."}</p>
@@ -114,68 +128,79 @@ export default function ManageGalleryPage() {
           </div>
         )}
 
-        {status === "succeeded" && items.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-secondary-100 bg-secondary-50 text-xs tracking-wide text-secondary-500 uppercase">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Thumbnail</th>
-                  <th className="px-5 py-3 font-semibold">Name</th>
-                  <th className="px-5 py-3 font-semibold">Description</th>
-                  <th className="px-5 py-3 font-semibold">Created Date</th>
-                  <th className="px-5 py-3 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-secondary-100">
-                {items.map((item) => (
-                  <tr key={item.id} className="hover:bg-secondary-50">
-                    <td className="px-5 py-3">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.thumbnail}
-                        alt=""
-                        className="h-12 w-16 rounded-md bg-secondary-100 object-cover"
-                      />
-                    </td>
-                    <td className="max-w-[14rem] px-5 py-3 font-medium text-secondary-800">
-                      <p className="line-clamp-2 [overflow-wrap:anywhere]">{item.title}</p>
-                    </td>
-                    <td className="max-w-md px-5 py-3 text-secondary-600">
-                      <p className="line-clamp-2 [overflow-wrap:anywhere]">{item.description}</p>
-                    </td>
-                    <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
-                      {formatDate(item.createdAt)}
-                    </td>
-                    <td className="px-5 py-3 text-right whitespace-nowrap">
-                      <Link
-                        href={`/admin/gallery/${item.id}`}
-                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        View
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => openForm(item)}
-                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleting(item)}
-                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
-                      </button>
-                    </td>
+        {status !== "failed" && items.length > 0 && (
+          <>
+            <div
+              className={`overflow-x-auto transition-opacity ${isPageLoading ? "pointer-events-none opacity-50" : ""}`}
+              aria-busy={isPageLoading}
+            >
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-secondary-100 bg-secondary-50 text-xs tracking-wide text-secondary-500 uppercase">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">Thumbnail</th>
+                    <th className="px-5 py-3 font-semibold">Name</th>
+                    <th className="px-5 py-3 font-semibold">Description</th>
+                    <th className="px-5 py-3 font-semibold">Created Date</th>
+                    <th className="px-5 py-3 text-right font-semibold">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-secondary-100">
+                  {items.map((item) => (
+                    <tr key={item.id} className="hover:bg-secondary-50">
+                      <td className="px-5 py-3">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.thumbnail}
+                          alt=""
+                          className="h-12 w-16 rounded-md bg-secondary-100 object-cover"
+                        />
+                      </td>
+                      <td className="max-w-[14rem] px-5 py-3 font-medium text-secondary-800">
+                        <p className="line-clamp-2 [overflow-wrap:anywhere]">{item.title}</p>
+                      </td>
+                      <td className="max-w-md px-5 py-3 text-secondary-600">
+                        <p className="line-clamp-2 [overflow-wrap:anywhere]">{item.description}</p>
+                      </td>
+                      <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
+                        {formatDate(item.createdAt)}
+                      </td>
+                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                        <Link
+                          href={`/admin/gallery/${item.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          View
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => openForm(item)}
+                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleting(item)}
+                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <AdminPagination
+              pagination={pagination}
+              onPageChange={loadPage}
+              disabled={isPageLoading}
+              itemLabel="albums"
+            />
+          </>
         )}
       </div>
 

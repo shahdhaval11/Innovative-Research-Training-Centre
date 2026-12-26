@@ -2,6 +2,7 @@ import path from "path";
 import { unlink } from "fs/promises";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
+import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
 import { DURATION_COLLECTION_NAME } from "./durationService";
 import {
   DEFAULT_INTERNSHIP_IMAGE,
@@ -135,6 +136,25 @@ export async function getInternships(
 
   const durations = await loadDurations(docs);
   return docs.map((doc) => toInternship(doc, durations));
+}
+
+// One page of internships for the admin list, newest first.
+export async function getInternshipsPage(
+  params: PaginationParams,
+): Promise<{ internships: ManagedInternship[]; pagination: PaginationMeta }> {
+  const collection = (await getDb()).collection<InternshipDocument>(INTERNSHIP_COLLECTION_NAME);
+  const total = await collection.countDocuments({});
+  const { skip, ...pagination } = resolvePagination(total, params);
+
+  const docs = await collection
+    .find({})
+    .sort({ createdAt: -1, _id: -1 })
+    .skip(skip)
+    .limit(pagination.limit)
+    .toArray();
+
+  const durations = await loadDurations(docs);
+  return { internships: docs.map((doc) => toInternship(doc, durations)), pagination };
 }
 
 export async function createInternship(

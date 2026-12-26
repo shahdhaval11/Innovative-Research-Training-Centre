@@ -68,16 +68,6 @@ async function removeThumbnail(thumbnailUrl: string): Promise<void> {
     .catch((error) => console.error(`Failed to delete album thumbnail ${id}:`, error));
 }
 
-export async function getAlbums(): Promise<Album[]> {
-  const db = await getDb();
-  const docs = await db
-    .collection<AlbumDocument>(ALBUM_COLLECTION_NAME)
-    .find({})
-    .sort({ createdAt: -1, _id: -1 })
-    .toArray();
-  return docs.map(toAlbum);
-}
-
 export type AlbumPage = {
   albums: Album[];
   total: number; // albums matching the search, across all pages

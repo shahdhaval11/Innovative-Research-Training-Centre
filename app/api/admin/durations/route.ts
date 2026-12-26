@@ -1,25 +1,28 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getAdminSession } from "@/lib/adminSession";
+import { parsePaginationParams } from "@/lib/pagination";
 import {
   createDuration,
-  getDurations,
+  getDurationsPage,
   isDurationType,
 } from "@/modules/admin/services/durationService";
 
-export async function GET(request: Request) {
+// GET /api/admin/durations?type=internship&page=1&limit=10
+export async function GET(request: NextRequest) {
   const session = await getAdminSession();
 
   if (!session) {
     return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
   }
 
-  const type = new URL(request.url).searchParams.get("type");
+  const { searchParams } = request.nextUrl;
+  const type = searchParams.get("type");
   if (type !== null && !isDurationType(type)) {
     return NextResponse.json({ message: "Invalid type." }, { status: 400 });
   }
 
-  const durations = await getDurations(type ?? undefined);
-  return NextResponse.json({ durations });
+  const result = await getDurationsPage(parsePaginationParams(searchParams), type ?? undefined);
+  return NextResponse.json(result);
 }
 
 export async function POST(request: Request) {

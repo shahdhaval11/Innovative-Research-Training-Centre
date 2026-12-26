@@ -1,6 +1,7 @@
 import path from "node:path";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
+import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
 
 export const EVENTS_COLLECTION_NAME = "nano_events";
 
@@ -118,15 +119,57 @@ async function removeFile(fileUrl: string): Promise<void> {
     .catch(() => undefined);
 }
 
-export async function getEvents(): Promise<ManagedEvent[]> {
-  const db = await getDb();
-  const docs = await db
-    .collection<EventDocument>(EVENTS_COLLECTION_NAME)
+// One page of events for the admin list, latest start date first.
+export async function getEventsPage(
+  params: PaginationParams,
+): Promise<{ events: ManagedEvent[]; pagination: PaginationMeta }> {
+  const collection = (await getDb()).collection<EventDocument>(EVENTS_COLLECTION_NAME);
+  const total = await collection.countDocuments({});
+  const { skip, ...pagination } = resolvePagination(total, params);
+
+  const docs = await collection
     .find({})
-    .sort({ startAt: -1 })
+    .sort({ startAt: -1, _id: -1 })
+    .skip(skip)
+    .limit(pagination.limit)
     .toArray();
 
-  return docs.map(toManagedEvent);
+  return { events: docs.map(toManagedEvent), pagination };
+}
+
+// Lightweight list for the "Send meeting link" / "Send Certificate" dropdowns. These need every
+// matching event, not just the current table page, so they get their own unpaginated query.
+export const EVENT_OPTION_FILTERS = ["active", "completed"] as const;
+export type EventOptionFilter = (typeof EVENT_OPTION_FILTERS)[number];
+
+export type EventOption = Pick<ManagedEvent, "id" | "type" | "title" | "startAt" | "endAt" | "status">;
+
+export function isEventOptionFilter(value: unknown): value is EventOptionFilter {
+  return typeof value === "string" && (EVENT_OPTION_FILTERS as readonly string[]).includes(value);
+}
+
+export async function getEventOptions(filter?: EventOptionFilter): Promise<EventOption[]> {
+  const query =
+    filter === "active"
+      ? { status: "active" as const }
+      : filter === "completed"
+        ? { endAt: { $lt: new Date() } }
+        : {};
+
+  const docs = await (await getDb())
+    .collection<EventDocument>(EVENTS_COLLECTION_NAME)
+    .find(query, { projection: { type: 1, title: 1, startAt: 1, endAt: 1, status: 1 } })
+    .sort({ startAt: -1, _id: -1 })
+    .toArray();
+
+  return docs.map((doc) => ({
+    id: doc._id.toString(),
+    type: doc.type,
+    title: doc.title,
+    startAt: doc.startAt.toISOString(),
+    endAt: doc.endAt.toISOString(),
+    status: doc.status,
+  }));
 }
 
 export async function createEvent(input: EventInput): Promise<ManagedEvent> {

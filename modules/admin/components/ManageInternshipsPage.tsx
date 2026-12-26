@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Clock, Eye, Pencil, Plus, Trash2, GraduationCap } from "lucide-react";
 import { toast } from "react-toastify";
 import { useAppDispatch, useAppSelector } from "@/lib/redux/hooks";
-import { fetchDurations } from "@/lib/redux/slices/durationsSlice";
+import { fetchDurationOptions } from "@/lib/redux/slices/durationsSlice";
 import {
   createInternship,
   deleteInternship,
@@ -17,13 +17,15 @@ import {
   formatFee,
   type ManagedInternship,
 } from "../constData/internshipManage";
+import { DEFAULT_PAGE_LIMIT } from "@/lib/pagination";
+import AdminPagination from "./AdminPagination";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
 import InternshipFormModal from "./InternshipFormModal";
 import InternshipViewModal from "./InternshipViewModal";
 
 export default function ManageInternshipsPage() {
   const dispatch = useAppDispatch();
-  const { items, status, error } = useAppSelector((state) => state.internships);
+  const { items, pagination, status, error } = useAppSelector((state) => state.internships);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ManagedInternship | null>(null);
   const [viewing, setViewing] = useState<ManagedInternship | null>(null);
@@ -32,9 +34,17 @@ export default function ManageInternshipsPage() {
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   useEffect(() => {
-    dispatch(fetchInternships());
-    dispatch(fetchDurations("internship"));
+    dispatch(fetchInternships({ page: 1, limit: DEFAULT_PAGE_LIMIT }));
+    dispatch(fetchDurationOptions("internship"));
   }, [dispatch]);
+
+  function loadPage(page: number) {
+    dispatch(fetchInternships({ page, limit: pagination.limit }));
+  }
+
+  // First load (nothing to show yet) vs. changing pages (keep the current rows visible).
+  const isInitialLoading = status === "loading" && items.length === 0;
+  const isPageLoading = status === "loading" && items.length > 0;
 
   function openForm(internship: ManagedInternship | null) {
     setEditing(internship);
@@ -60,6 +70,8 @@ export default function ManageInternshipsPage() {
       } else {
         await dispatch(createInternship(formData)).unwrap();
         toast.success("Internship added.");
+        // Newest first, so the new internship is at the top of page 1.
+        loadPage(1);
       }
       setFormOpen(false);
     } catch (err) {
@@ -77,6 +89,8 @@ export default function ManageInternshipsPage() {
       await dispatch(deleteInternship(deleting.id)).unwrap();
       toast.success("Internship deleted.");
       setDeleting(null);
+      // Refill this page from the server; it steps back a page if this one is now empty.
+      loadPage(pagination.page);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to delete internship.");
     } finally {
@@ -115,7 +129,7 @@ export default function ManageInternshipsPage() {
       </div>
 
       <div className="overflow-hidden rounded-lg border border-secondary-100 bg-white shadow-sm">
-        {status === "loading" && (
+        {isInitialLoading && (
           <p className="p-6 text-sm text-secondary-500">Loading internships…</p>
         )}
 
@@ -130,70 +144,81 @@ export default function ManageInternshipsPage() {
           </div>
         )}
 
-        {status === "succeeded" && items.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-secondary-100 bg-secondary-50 text-xs tracking-wide text-secondary-500 uppercase">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Image</th>
-                  <th className="px-5 py-3 font-semibold">Track</th>
-                  <th className="px-5 py-3 font-semibold">Domain</th>
-                  <th className="px-5 py-3 font-semibold">Mode</th>
-                  <th className="px-5 py-3 font-semibold">Duration</th>
-                  <th className="px-5 py-3 font-semibold">Fee</th>
-                  <th className="px-5 py-3 font-semibold">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-secondary-100">
-                {items.map((item) => {
-                  const duration = getInternshipDuration(item);
-                  return (
-                    <tr key={item.id} className="hover:bg-secondary-50">
-                      <td className="px-5 py-3">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={item.image} alt="" className="h-10 w-16 rounded object-cover" />
-                      </td>
-                      <td className="px-5 py-3 font-medium text-secondary-800">{item.track}</td>
-                      <td className="px-5 py-3 text-secondary-600">{item.internshipDomain}</td>
-                      <td className="px-5 py-3 text-secondary-600">{item.mode}</td>
-                      <td className="px-5 py-3 text-secondary-600">{duration?.label}</td>
-                      <td className="px-5 py-3 text-secondary-600">
-                        {duration && formatFee(duration.fee)}
-                      </td>
-                      <td className="px-5 py-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setViewing(item)}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          View
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openForm(item)}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(item)}
-                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+        {status !== "failed" && items.length > 0 && (
+          <>
+            <div
+              className={`overflow-x-auto transition-opacity ${isPageLoading ? "pointer-events-none opacity-50" : ""}`}
+              aria-busy={isPageLoading}
+            >
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-secondary-100 bg-secondary-50 text-xs tracking-wide text-secondary-500 uppercase">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">Image</th>
+                    <th className="px-5 py-3 font-semibold">Track</th>
+                    <th className="px-5 py-3 font-semibold">Domain</th>
+                    <th className="px-5 py-3 font-semibold">Mode</th>
+                    <th className="px-5 py-3 font-semibold">Duration</th>
+                    <th className="px-5 py-3 font-semibold">Fee</th>
+                    <th className="px-5 py-3 font-semibold">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-secondary-100">
+                  {items.map((item) => {
+                    const duration = getInternshipDuration(item);
+                    return (
+                      <tr key={item.id} className="hover:bg-secondary-50">
+                        <td className="px-5 py-3">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={item.image} alt="" className="h-10 w-16 rounded object-cover" />
+                        </td>
+                        <td className="px-5 py-3 font-medium text-secondary-800">{item.track}</td>
+                        <td className="px-5 py-3 text-secondary-600">{item.internshipDomain}</td>
+                        <td className="px-5 py-3 text-secondary-600">{item.mode}</td>
+                        <td className="px-5 py-3 text-secondary-600">{duration?.label}</td>
+                        <td className="px-5 py-3 text-secondary-600">
+                          {duration && formatFee(duration.fee)}
+                        </td>
+                        <td className="px-5 py-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => setViewing(item)}
+                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openForm(item)}
+                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-secondary-600 hover:bg-secondary-100"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleting(item)}
+                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <AdminPagination
+              pagination={pagination}
+              onPageChange={loadPage}
+              disabled={isPageLoading}
+              itemLabel="internships"
+            />
+          </>
         )}
       </div>
 

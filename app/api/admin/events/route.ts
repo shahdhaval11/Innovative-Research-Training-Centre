@@ -1,17 +1,19 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { getAdminSession } from "@/lib/adminSession";
+import { parsePaginationParams } from "@/lib/pagination";
 import { parseEventFormData } from "@/modules/admin/services/eventForm";
-import { createEvent, getEvents } from "@/modules/admin/services/eventService";
+import { createEvent, getEventsPage } from "@/modules/admin/services/eventService";
 
-export async function GET() {
+// GET /api/admin/events?page=1&limit=10
+export async function GET(request: NextRequest) {
   const session = await getAdminSession();
 
   if (!session) {
     return NextResponse.json({ message: "Unauthorized." }, { status: 401 });
   }
 
-  const events = await getEvents();
-  return NextResponse.json({ events });
+  const result = await getEventsPage(parsePaginationParams(request.nextUrl.searchParams));
+  return NextResponse.json(result);
 }
 
 export async function POST(request: Request) {

@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
+import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
 import { EVENT_REGISTRATION_COLLECTION_NAME } from "@/modules/events/services/eventRegistrationService";
 import { SCREENSHOT_COLLECTION_NAME } from "@/modules/internship/services/internshipRegistrationService";
 
@@ -39,15 +40,27 @@ function toRegistration({ _id, created_at, ...rest }: EventRegistrationDocument)
   return { ...rest, id: _id.toString(), createdAt: new Date(created_at).toISOString() };
 }
 
-export async function getEventRegistrations(): Promise<EventRegistration[]> {
-  const docs = await (await getDb())
-    .collection<EventRegistrationDocument>(EVENT_REGISTRATION_COLLECTION_NAME)
+// One page of event registrations, newest first.
+export async function getEventRegistrationsPage(
+  params: PaginationParams,
+): Promise<{ registrations: EventRegistration[]; pagination: PaginationMeta }> {
+  const collection = (await getDb()).collection<EventRegistrationDocument>(
+    EVENT_REGISTRATION_COLLECTION_NAME,
+  );
+  const total = await collection.countDocuments({});
+  const { skip, ...pagination } = resolvePagination(total, params);
+
+  const docs = await collection
     .find({})
-    .sort({ created_at: -1 })
+    .sort({ created_at: -1, _id: -1 })
+    .skip(skip)
+    .limit(pagination.limit)
     .toArray();
 
-  return docs.map(toRegistration);
+  return { registrations: docs.map(toRegistration), pagination };
 }
+
+// Not paginated: the Send Certificate modal lists (and can select) every registrant of an event.
 
 export async function getEventRegistrationsByEvent(eventId: string): Promise<EventRegistration[]> {
   const docs = await (await getDb())

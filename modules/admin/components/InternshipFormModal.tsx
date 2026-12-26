@@ -53,7 +53,10 @@ export default function InternshipFormModal({
     setForm((f) => ({ ...f, [key]: value }));
 
   const slug = slugify(form.track);
-  const { items: durations, status: durationStatus } = useAppSelector((state) => state.durations);
+  // Every internship duration (not the paginated Manage Duration table).
+  const { options: durations, optionsStatus: durationStatus } = useAppSelector(
+    (state) => state.durations,
+  );
   const selectedDuration = durations.find((d) => d.id === form.duration);
   const fee = selectedDuration ? Number(selectedDuration.amount) : undefined;
 

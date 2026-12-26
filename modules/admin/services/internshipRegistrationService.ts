@@ -2,6 +2,7 @@ import path from "path";
 import { unlink } from "fs/promises";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
+import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
 
 export const INTERNSHIP_REGISTRATIONS_COLLECTION_NAME = "student_internship_registrations";
 const COLLECTION_NAME = INTERNSHIP_REGISTRATIONS_COLLECTION_NAME;
@@ -89,15 +90,22 @@ function toRegistration(doc: InternshipRegistrationDocument): InternshipRegistra
   };
 }
 
-export async function getInternshipRegistrations(): Promise<InternshipRegistration[]> {
-  const db = await getDb();
-  const docs = await db
-    .collection<InternshipRegistrationDocument>(COLLECTION_NAME)
+// One page of internship registrations, newest first.
+export async function getInternshipRegistrationsPage(
+  params: PaginationParams,
+): Promise<{ registrations: InternshipRegistration[]; pagination: PaginationMeta }> {
+  const collection = (await getDb()).collection<InternshipRegistrationDocument>(COLLECTION_NAME);
+  const total = await collection.countDocuments({});
+  const { skip, ...pagination } = resolvePagination(total, params);
+
+  const docs = await collection
     .find({})
-    .sort({ created_at: -1 })
+    .sort({ created_at: -1, _id: -1 })
+    .skip(skip)
+    .limit(pagination.limit)
     .toArray();
 
-  return docs.map(toRegistration);
+  return { registrations: docs.map(toRegistration), pagination };
 }
 
 export async function deleteInternshipRegistration(id: string): Promise<boolean> {

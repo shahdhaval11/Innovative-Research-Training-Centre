@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
+import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
 
 export const FEEDBACK_COLLECTION_NAME = "feedback";
 
@@ -79,9 +80,22 @@ export async function createFeedback(input: CreateFeedbackInput): Promise<Feedba
   return toFeedback(doc);
 }
 
-export async function getFeedbacks(): Promise<Feedback[]> {
-  const docs = await (await collection()).find({}).sort({ createdAt: -1 }).toArray();
-  return docs.map(toFeedback);
+// One page of feedback, newest first.
+export async function getFeedbacksPage(
+  params: PaginationParams,
+): Promise<{ feedbacks: Feedback[]; pagination: PaginationMeta }> {
+  const col = await collection();
+  const total = await col.countDocuments({});
+  const { skip, ...pagination } = resolvePagination(total, params);
+
+  const docs = await col
+    .find({})
+    .sort({ createdAt: -1, _id: -1 })
+    .skip(skip)
+    .limit(pagination.limit)
+    .toArray();
+
+  return { feedbacks: docs.map(toFeedback), pagination };
 }
 
 export async function getFeedbackById(id: string): Promise<Feedback | null> {

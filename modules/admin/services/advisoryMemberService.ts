@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
+import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
 import { getImageExtension } from "./internshipService";
 
 export const ADVISORY_TEAM_COLLECTION_NAME = "advisory_team";
@@ -98,6 +99,45 @@ export async function getAdvisoryMembers(): Promise<AdvisoryMember[]> {
   return docs
     .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || 0)
     .map(toAdvisoryMember);
+}
+
+// One page for the admin table, in the same order as getAdvisoryMembers(): ascending `order`,
+// members without one last, newest first. Also returns the next free `order` across ALL members,
+// which the Add form suggests (the current page alone can't tell).
+export async function getAdvisoryMembersPage(params: PaginationParams): Promise<{
+  members: AdvisoryMember[];
+  pagination: PaginationMeta;
+  nextOrder: number;
+}> {
+  const collection = (await getDb()).collection<AdvisoryMemberDocument>(
+    ADVISORY_TEAM_COLLECTION_NAME,
+  );
+  const [total, highest] = await Promise.all([
+    collection.countDocuments({}),
+    collection
+      .find({ order: { $exists: true } }, { projection: { order: 1 } })
+      .sort({ order: -1 })
+      .limit(1)
+      .next(),
+  ]);
+  const { skip, ...pagination } = resolvePagination(total, params);
+
+  const docs = await collection
+    .aggregate<AdvisoryMemberDocument>([
+      // Mongo sorts missing values first; this flag pushes members without an order to the end.
+      { $addFields: { _noOrder: { $cond: [{ $isNumber: "$order" }, 0, 1] } } },
+      { $sort: { _noOrder: 1, order: 1, createdAt: -1, _id: -1 } },
+      { $skip: skip },
+      { $limit: pagination.limit },
+      { $project: { _noOrder: 0 } },
+    ])
+    .toArray();
+
+  return {
+    members: docs.map(toAdvisoryMember),
+    pagination,
+    nextOrder: typeof highest?.order === "number" ? highest.order + 1 : 0,
+  };
 }
 
 export async function createAdvisoryMember(input: AdvisoryMemberInput): Promise<AdvisoryMember> {

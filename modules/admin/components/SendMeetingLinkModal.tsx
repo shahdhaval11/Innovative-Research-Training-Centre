@@ -3,18 +3,13 @@
 import { useState } from "react";
 import { Send, X } from "lucide-react";
 import { toast } from "react-toastify";
-import type { ManagedEvent } from "@/lib/redux/slices/eventsSlice";
+import { useEventOptions } from "./useEventOptions";
 
 const FIELD =
   "w-full rounded-md border border-secondary-200 px-3 py-2 text-sm text-secondary-800 outline-none focus:border-primary-600";
 
-export default function SendMeetingLinkModal({
-  events,
-  onClose,
-}: {
-  events: ManagedEvent[];
-  onClose: () => void;
-}) {
+export default function SendMeetingLinkModal({ onClose }: { onClose: () => void }) {
+  const { events, loading: eventsLoading, error: eventsError } = useEventOptions("active");
   const [eventId, setEventId] = useState("");
   const [meetingUrl, setMeetingUrl] = useState("");
   const [sending, setSending] = useState(false);
@@ -67,15 +62,21 @@ export default function SendMeetingLinkModal({
             <label className="mb-1 block text-xs font-semibold text-secondary-600">
               Event / Workshop
             </label>
-            <select value={eventId} onChange={(e) => setEventId(e.target.value)} className={FIELD}>
-              <option value="">Select event / workshop</option>
+            <select
+              value={eventId}
+              onChange={(e) => setEventId(e.target.value)}
+              disabled={eventsLoading}
+              className={FIELD}
+            >
+              <option value="">{eventsLoading ? "Loading…" : "Select event / workshop"}</option>
               {events.map((event) => (
                 <option key={event.id} value={event.id}>
                   {event.title} ({event.type})
                 </option>
               ))}
             </select>
-            {events.length === 0 && (
+            {eventsError && <p className="mt-1 text-xs text-red-600">{eventsError}</p>}
+            {!eventsLoading && !eventsError && events.length === 0 && (
               <p className="mt-1 text-xs text-secondary-400">No active event or workshop found.</p>
             )}
           </div>

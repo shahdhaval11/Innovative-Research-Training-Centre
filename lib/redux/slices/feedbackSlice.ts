@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { DEFAULT_PAGE_LIMIT, type PaginationMeta } from "@/lib/pagination";
 
 export type FeedbackStatus = "new" | "approved" | "rejected";
 export type ReviewStatus = "approved" | "rejected";
@@ -17,26 +18,35 @@ export type Feedback = {
 
 type FeedbackState = {
   items: Feedback[];
+  pagination: PaginationMeta;
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null;
+  // Id of the latest fetch, so a slower response for an older page can't overwrite a newer one.
+  currentRequestId: string | null;
 };
 
 const initialState: FeedbackState = {
   items: [],
+  pagination: { page: 1, limit: DEFAULT_PAGE_LIMIT, total: 0, totalPages: 1 },
   status: "idle",
   error: null,
+  currentRequestId: null,
 };
 
-export const fetchFeedbacks = createAsyncThunk("feedback/fetch", async () => {
-  const res = await fetch("/api/admin/feedback");
-  const data = await res.json();
+export const fetchFeedbacks = createAsyncThunk(
+  "feedback/fetch",
+  async ({ page = 1, limit = DEFAULT_PAGE_LIMIT }: { page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`/api/admin/feedback?${params}`);
+    const data = await res.json();
 
-  if (!res.ok) {
-    throw new Error(data.message ?? "Failed to load feedback.");
-  }
+    if (!res.ok) {
+      throw new Error(data.message ?? "Failed to load feedback.");
+    }
 
-  return data.feedbacks as Feedback[];
-});
+    return data as { feedbacks: Feedback[]; pagination: PaginationMeta };
+  },
+);
 
 export const setFeedbackStatus = createAsyncThunk(
   "feedback/setStatus",
@@ -73,17 +83,23 @@ const feedbackSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchFeedbacks.pending, (state) => {
+      .addCase(fetchFeedbacks.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.currentRequestId = action.meta.requestId;
       })
       .addCase(fetchFeedbacks.fulfilled, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "succeeded";
-        state.items = action.payload;
+        state.items = action.payload.feedbacks;
+        state.pagination = action.payload.pagination;
+        state.currentRequestId = null;
       })
       .addCase(fetchFeedbacks.rejected, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "failed";
         state.error = action.error.message ?? "Failed to load feedback.";
+        state.currentRequestId = null;
       })
       .addCase(setFeedbackStatus.fulfilled, (state, action) => {
         const index = state.items.findIndex((item) => item.id === action.payload.id);

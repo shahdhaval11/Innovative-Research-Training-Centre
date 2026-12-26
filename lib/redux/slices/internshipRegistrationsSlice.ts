@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { DEFAULT_PAGE_LIMIT, type PaginationMeta } from "@/lib/pagination";
 
 export type InternshipRegistration = {
   id: string;
@@ -29,27 +30,33 @@ export type InternshipRegistration = {
 
 type InternshipRegistrationsState = {
   items: InternshipRegistration[];
+  pagination: PaginationMeta;
   status: "idle" | "loading" | "succeeded" | "failed";
   error: string | null;
+  // Id of the latest fetch, so a slower response for an older page can't overwrite a newer one.
+  currentRequestId: string | null;
 };
 
 const initialState: InternshipRegistrationsState = {
   items: [],
+  pagination: { page: 1, limit: DEFAULT_PAGE_LIMIT, total: 0, totalPages: 1 },
   status: "idle",
   error: null,
+  currentRequestId: null,
 };
 
 export const fetchInternshipRegistrations = createAsyncThunk(
   "internshipRegistrations/fetch",
-  async () => {
-    const res = await fetch("/api/admin/internship-registrations");
+  async ({ page = 1, limit = DEFAULT_PAGE_LIMIT }: { page?: number; limit?: number } = {}) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    const res = await fetch(`/api/admin/internship-registrations?${params}`);
     const data = await res.json();
 
     if (!res.ok) {
       throw new Error(data.message ?? "Failed to load internship registrations.");
     }
 
-    return data.registrations as InternshipRegistration[];
+    return data as { registrations: InternshipRegistration[]; pagination: PaginationMeta };
   },
 );
 
@@ -75,17 +82,23 @@ const internshipRegistrationsSlice = createSlice({
   reducers: {},
   extraReducers: (builder) => {
     builder
-      .addCase(fetchInternshipRegistrations.pending, (state) => {
+      .addCase(fetchInternshipRegistrations.pending, (state, action) => {
         state.status = "loading";
         state.error = null;
+        state.currentRequestId = action.meta.requestId;
       })
       .addCase(fetchInternshipRegistrations.fulfilled, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "succeeded";
-        state.items = action.payload;
+        state.items = action.payload.registrations;
+        state.pagination = action.payload.pagination;
+        state.currentRequestId = null;
       })
       .addCase(fetchInternshipRegistrations.rejected, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return;
         state.status = "failed";
         state.error = action.error.message ?? "Failed to load internship registrations.";
+        state.currentRequestId = null;
       })
       .addCase(deleteInternshipRegistration.fulfilled, (state, action) => {
         state.items = state.items.filter((item) => item.id !== action.payload);
