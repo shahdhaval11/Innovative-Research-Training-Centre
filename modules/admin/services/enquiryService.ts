@@ -1,6 +1,11 @@
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
-import { resolvePagination, type PaginationMeta, type PaginationParams } from "@/lib/pagination";
+import {
+  MAX_PAGE_LIMIT,
+  resolvePagination,
+  type PaginationMeta,
+  type PaginationParams,
+} from "@/lib/pagination";
 
 export const ENQUIRIES_COLLECTION_NAME = "nano_enquiries";
 
@@ -63,6 +68,20 @@ export async function getEnquiriesPage(
     .toArray();
 
   return { enquiries: docs.map(toEnquiry), pagination };
+}
+
+// Most enquiries one bulk delete may remove (matches the largest page size).
+export const MAX_BULK_DELETE = MAX_PAGE_LIMIT;
+
+// Deletes the given enquiries; invalid ids are skipped. Returns how many were removed.
+export async function deleteEnquiries(ids: string[]): Promise<number> {
+  const objectIds = ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
+  if (objectIds.length === 0) return 0;
+
+  const result = await (await getDb())
+    .collection<EnquiryDocument>(ENQUIRIES_COLLECTION_NAME)
+    .deleteMany({ _id: { $in: objectIds } });
+  return result.deletedCount;
 }
 
 export async function getUnseenEnquiriesCount(): Promise<number> {

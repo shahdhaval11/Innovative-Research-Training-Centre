@@ -68,6 +68,40 @@ export async function getDurationsPage(
   return { durations: docs.map(toDuration), pagination };
 }
 
+// Validates the { duration, amount } body shared by create and update.
+export function parseDurationInput(
+  body: unknown,
+): { data: { duration: string; amount: string } } | { error: string } {
+  const raw = (body ?? {}) as { duration?: unknown; amount?: unknown };
+  const duration = typeof raw.duration === "string" ? raw.duration.trim() : "";
+  const amount = typeof raw.amount === "string" ? raw.amount.trim() : "";
+
+  if (!duration) return { error: "Duration is required." };
+  if (!amount || Number.isNaN(Number(amount)) || Number(amount) < 0) {
+    return { error: "A valid amount is required." };
+  }
+  return { data: { duration, amount } };
+}
+
+export async function updateDuration(
+  id: string,
+  data: { duration: string; amount: string },
+): Promise<Duration | null> {
+  if (!ObjectId.isValid(id)) return null;
+  const updated = await (await getDb())
+    .collection<DurationDocument>(DURATION_COLLECTION_NAME)
+    .findOneAndUpdate({ _id: new ObjectId(id) }, { $set: data }, { returnDocument: "after" });
+  return updated ? toDuration(updated) : null;
+}
+
+export async function deleteDuration(id: string): Promise<boolean> {
+  if (!ObjectId.isValid(id)) return false;
+  const result = await (await getDb())
+    .collection<DurationDocument>(DURATION_COLLECTION_NAME)
+    .deleteOne({ _id: new ObjectId(id) });
+  return result.deletedCount === 1;
+}
+
 export async function createDuration(data: {
   duration: string;
   amount: string;

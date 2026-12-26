@@ -5,7 +5,9 @@ import {
   createDuration,
   getDurationsPage,
   isDurationType,
+  parseDurationInput,
 } from "@/modules/admin/services/durationService";
+import { countInternshipsByDuration } from "@/modules/admin/services/internshipService";
 
 // GET /api/admin/durations?type=internship&page=1&limit=10
 export async function GET(request: NextRequest) {
@@ -22,7 +24,12 @@ export async function GET(request: NextRequest) {
   }
 
   const result = await getDurationsPage(parsePaginationParams(searchParams), type ?? undefined);
-  return NextResponse.json(result);
+  // How many internships use each row, so the table can show it and guard deletes.
+  const counts = await countInternshipsByDuration(result.durations.map((d) => d.id));
+  return NextResponse.json({
+    ...result,
+    durations: result.durations.map((d) => ({ ...d, internshipCount: counts.get(d.id) ?? 0 })),
+  });
 }
 
 export async function POST(request: Request) {
@@ -33,21 +40,16 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json().catch(() => null);
-  const duration = typeof body?.duration === "string" ? body.duration.trim() : "";
-  const amount = typeof body?.amount === "string" ? body.amount.trim() : "";
-
-  if (!duration) {
-    return NextResponse.json({ message: "Duration is required." }, { status: 400 });
-  }
-  if (!amount || Number.isNaN(Number(amount)) || Number(amount) < 0) {
-    return NextResponse.json({ message: "A valid amount is required." }, { status: 400 });
+  const parsed = parseDurationInput(body);
+  if ("error" in parsed) {
+    return NextResponse.json({ message: parsed.error }, { status: 400 });
   }
   if (!isDurationType(body?.type)) {
     return NextResponse.json({ message: "Invalid type." }, { status: 400 });
   }
 
   try {
-    const created = await createDuration({ duration, amount, type: body.type });
+    const created = await createDuration({ ...parsed.data, type: body.type });
     return NextResponse.json({ duration: created }, { status: 201 });
   } catch (error) {
     console.error("Failed to create duration:", error);

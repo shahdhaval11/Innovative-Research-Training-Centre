@@ -49,6 +49,21 @@ export type CreateInternshipInput = {
 
 type LinkedDuration = { duration: string; amount: string };
 
+// How many internships use each of the given duration ids (ids with none are left out).
+export async function countInternshipsByDuration(
+  durationIds: string[],
+): Promise<Map<string, number>> {
+  if (durationIds.length === 0) return new Map();
+  const rows = await (await getDb())
+    .collection<InternshipDocument>(INTERNSHIP_COLLECTION_NAME)
+    .aggregate<{ _id: string; count: number }>([
+      { $match: { duration: { $in: durationIds } } },
+      { $group: { _id: "$duration", count: { $sum: 1 } } },
+    ])
+    .toArray();
+  return new Map(rows.map((row) => [row._id, row.count]));
+}
+
 // Looks up the linked `duration` documents for a batch of internships in one query.
 async function loadDurations(docs: InternshipDocument[]): Promise<Map<string, LinkedDuration>> {
   const ids = [...new Set(docs.map((d) => d.duration))]

@@ -14,6 +14,18 @@ const CARD_GRADIENTS = [
   "from-teal-500 to-emerald-600",
 ];
 
+// Centres the last card when it would sit alone in its row (2 columns on tablet, 3 on desktop).
+function orphanClass(index: number, total: number): string {
+  if (index !== total - 1) return "";
+  const classes: string[] = [];
+  if (total % 2 === 1) {
+    classes.push("sm:col-span-2 sm:mx-auto sm:w-[calc(50%-0.625rem)]");
+    if (total % 3 !== 1) classes.push("lg:col-span-1 lg:mx-0 lg:w-auto");
+  }
+  if (total % 3 === 1) classes.push("lg:col-span-1 lg:col-start-2 lg:mx-0 lg:w-auto");
+  return classes.join(" ");
+}
+
 export default function CoreServicesSection() {
   return (
     <section className="section-py relative overflow-hidden bg-secondary-50/50">
@@ -44,8 +56,12 @@ export default function CoreServicesSection() {
           {CORE_SERVICES.map((service, index) => {
             const gradient = CARD_GRADIENTS[index % CARD_GRADIENTS.length];
             return (
-              <Reveal key={service.title} delay={(index % 3) * 100}>
-                <div className="group h-full overflow-hidden rounded-2xl border border-secondary-100 bg-white transition-all duration-300 hover:-translate-y-1.5 hover:border-transparent hover:shadow-xl">
+              <Reveal
+                key={service.title}
+                delay={(index % 3) * 100}
+                className={orphanClass(index, CORE_SERVICES.length)}
+              >
+                <div className="group relative h-full overflow-hidden rounded-2xl border border-secondary-100 bg-white transition-all duration-300 hover:-translate-y-1.5 hover:border-transparent hover:shadow-xl">
                   <div className="relative h-40 overflow-hidden">
                     <Image
                       src={service.image}
@@ -75,9 +91,11 @@ export default function CoreServicesSection() {
                     <p className="mt-1.5 text-sm leading-relaxed text-secondary-500">
                       {service.description}
                     </p>
+                    {/* The link's overlay makes the whole card clickable. */}
                     <Link
                       href={service.href}
-                      className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:text-primary-800"
+                      aria-label={`${service.title}: learn more`}
+                      className="mt-3 inline-flex after:absolute after:inset-0 after:content-[''] items-center gap-1.5 text-sm font-semibold text-primary-700 hover:text-primary-800"
                     >
                       Learn More
                       <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />

@@ -59,6 +59,32 @@ export const markEnquirySeen = createAsyncThunk("enquiries/markSeen", async (id:
   return data.enquiry as Enquiry;
 });
 
+export const deleteEnquiry = createAsyncThunk("enquiries/delete", async (id: string) => {
+  const res = await fetch(`/api/admin/enquiries/${id}`, { method: "DELETE" });
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.message ?? "Failed to delete enquiry.");
+  }
+
+  return [id];
+});
+
+export const deleteEnquiries = createAsyncThunk("enquiries/bulkDelete", async (ids: string[]) => {
+  const res = await fetch("/api/admin/enquiries", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.message ?? "Failed to delete enquiries.");
+  }
+
+  return ids;
+});
+
 const enquiriesSlice = createSlice({
   name: "enquiries",
   initialState,
@@ -88,7 +114,16 @@ const enquiriesSlice = createSlice({
         if (index !== -1) {
           state.items[index] = action.payload;
         }
-      });
+      })
+      // Drop the rows right away; the page then refetches to refill it from the server.
+      .addMatcher(
+        (action) =>
+          deleteEnquiry.fulfilled.match(action) || deleteEnquiries.fulfilled.match(action),
+        (state, action: { payload: string[] }) => {
+          const removed = new Set(action.payload);
+          state.items = state.items.filter((item) => !removed.has(item.id));
+        },
+      );
   },
 });
 

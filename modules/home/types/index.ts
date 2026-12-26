@@ -13,6 +13,8 @@ export type AudienceOption = {
   href: string;
   gradient: string;
   glow: string;
+  // Not shown on the homepage while true; remove it to bring the card back.
+  hidden?: boolean;
 };
 
 export type WhyPoint = {

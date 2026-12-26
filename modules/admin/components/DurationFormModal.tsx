@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { X } from "lucide-react";
+import { Info, X } from "lucide-react";
+import type { Duration } from "@/lib/redux/slices/durationsSlice";
 
 type InputMode = "fixed" | "dateRange";
 
@@ -11,6 +12,30 @@ function formatDate(iso: string): string {
     month: "short",
     year: "numeric",
   });
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+// "5 Jan 2026" (as written by formatDate) -> "2026-01-05"; null if it isn't one.
+function parseDisplayDate(text: string): string | null {
+  const match = text.trim().match(/^(\d{1,2}) ([A-Za-z]{3,4})\.? (\d{4})$/);
+  if (!match) return null;
+  const month = MONTHS.indexOf(match[2].slice(0, 3).toLowerCase());
+  if (month === -1) return null;
+  return `${match[3]}-${String(month + 1).padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+}
+
+// Reopens a saved duration in the mode it was created with: "<date> - <date>" is a date range.
+function toFormState(duration: Duration | null | undefined): FormState {
+  if (!duration) return { type: "fixed", label: "", startDate: "", endDate: "", amount: "" };
+
+  const [start, end, ...rest] = duration.duration.split(" - ");
+  const startDate = start ? parseDisplayDate(start) : null;
+  const endDate = end ? parseDisplayDate(end) : null;
+  if (startDate && endDate && rest.length === 0) {
+    return { type: "dateRange", label: "", startDate, endDate, amount: duration.amount };
+  }
+  return { type: "fixed", label: duration.duration, startDate: "", endDate: "", amount: duration.amount };
 }
 
 type FormState = {
@@ -29,21 +54,19 @@ function Label({ children }: { children: React.ReactNode }) {
 }
 
 export default function DurationFormModal({
+  duration = null,
   onSave,
   saving = false,
   onClose,
 }: {
+  // The duration being edited; null/omitted to add a new one.
+  duration?: Duration | null;
   onSave: (data: { duration: string; amount: string }) => void;
   saving?: boolean;
   onClose: () => void;
 }) {
-  const [form, setForm] = useState<FormState>({
-    type: "fixed",
-    label: "",
-    startDate: "",
-    endDate: "",
-    amount: "",
-  });
+  const [form, setForm] = useState<FormState>(() => toFormState(duration));
+  const usedBy = duration?.internshipCount ?? 0;
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
@@ -88,7 +111,9 @@ export default function DurationFormModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-secondary-100 px-6 py-4">
-          <h2 className="font-heading text-lg font-bold text-secondary-800">Add Duration</h2>
+          <h2 className="font-heading text-lg font-bold text-secondary-800">
+            {duration ? "Edit Duration" : "Add Duration"}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -100,6 +125,14 @@ export default function DurationFormModal({
         </div>
 
         <div className="min-h-0 space-y-4 overflow-y-auto px-6 py-5">
+          {usedBy > 0 && (
+            <p className="flex gap-2 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              Used by {usedBy} internship{usedBy === 1 ? "" : "s"}. Changes to the duration or
+              amount will show on {usedBy === 1 ? "it" : "all of them"}.
+            </p>
+          )}
+
           <div>
             <Label>Duration Type</Label>
             <div className="inline-flex w-full rounded-md border border-secondary-200 p-1">
@@ -189,7 +222,7 @@ export default function DurationFormModal({
             disabled={saving}
             className="rounded-md bg-primary-600 px-4 py-2 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-60"
           >
-            {saving ? "Saving…" : "Save Duration"}
+            {saving ? "Saving…" : duration ? "Update Duration" : "Save Duration"}
           </button>
         </div>
       </form>

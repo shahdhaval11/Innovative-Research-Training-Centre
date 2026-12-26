@@ -9,6 +9,8 @@ export type Duration = {
   amount: string;
   type: DurationType;
   createdAt: string;
+  // Internships using this duration (sent with the Manage Duration table rows).
+  internshipCount?: number;
 };
 
 type DurationsState = {
@@ -89,6 +91,35 @@ export const createDuration = createAsyncThunk(
   },
 );
 
+export const updateDuration = createAsyncThunk(
+  "durations/update",
+  async ({ id, duration, amount }: { id: string; duration: string; amount: string }) => {
+    const res = await fetch(`/api/admin/durations/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ duration, amount }),
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.message ?? "Failed to update duration.");
+    }
+
+    return data.duration as Duration;
+  },
+);
+
+export const deleteDuration = createAsyncThunk("durations/delete", async (id: string) => {
+  const res = await fetch(`/api/admin/durations/${id}`, { method: "DELETE" });
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.message ?? "Failed to delete duration.");
+  }
+
+  return id;
+});
+
 const durationsSlice = createSlice({
   name: "durations",
   initialState,
@@ -126,6 +157,18 @@ const durationsSlice = createSlice({
       // The table refetches page 1 after a create; keep the dropdown list in step.
       .addCase(createDuration.fulfilled, (state, action) => {
         state.options.unshift(action.payload);
+      })
+      // Edits update the table row and the dropdown list in place.
+      .addCase(updateDuration.fulfilled, (state, action) => {
+        for (const list of [state.items, state.options]) {
+          const index = list.findIndex((item) => item.id === action.payload.id);
+          if (index !== -1) list[index] = action.payload;
+        }
+      })
+      // The table refetches after a delete; drop it from both lists right away.
+      .addCase(deleteDuration.fulfilled, (state, action) => {
+        state.items = state.items.filter((item) => item.id !== action.payload);
+        state.options = state.options.filter((item) => item.id !== action.payload);
       });
   },
 });

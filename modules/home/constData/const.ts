@@ -81,6 +81,7 @@ export const AUDIENCE_OPTIONS: AudienceOption[] = [
     href: "/for-institutions",
     gradient: "from-sky-500 to-blue-600",
     glow: "group-hover:shadow-sky-200",
+    hidden: true, // hidden on the homepage for now
   },
   {
     icon: Building2,
@@ -89,6 +90,7 @@ export const AUDIENCE_OPTIONS: AudienceOption[] = [
     href: "/for-institutions",
     gradient: "from-amber-500 to-orange-600",
     glow: "group-hover:shadow-amber-200",
+    hidden: true, // hidden on the homepage for now
   },
   {
     icon: Briefcase,
@@ -97,6 +99,7 @@ export const AUDIENCE_OPTIONS: AudienceOption[] = [
     href: "/for-industry",
     gradient: "from-rose-500 to-pink-600",
     glow: "group-hover:shadow-rose-200",
+    hidden: true, // hidden on the homepage for now
   },
 ];
 
@@ -110,6 +113,20 @@ export const WHY_NANONOVA: WhyPoint[] = [
 ];
 
 export const CORE_SERVICES: CoreService[] = [
+  {
+    icon: Briefcase,
+    image: "/core-services/internship.jpg",
+    title: "Internship",
+    description: "Online & offline internships with real hands-on lab experience.",
+    href: "/internship",
+  },
+  {
+    icon: Presentation,
+    image: "/core-services/workshops-webinars.jpg",
+    title: "Workshops & Webinars",
+    description: "Interactive workshops by experts on trending topics.",
+    href: "/workshops-events",
+  },
   {
     icon: TestTube,
     image: "/core-services/research-dissertation.jpg",
@@ -137,13 +154,6 @@ export const CORE_SERVICES: CoreService[] = [
     title: "Bioinformatics Services",
     description: "Computational analysis, NGS, docking, data analysis & more.",
     href: "/laboratory-services",
-  },
-  {
-    icon: Presentation,
-    image: "/core-services/workshops-webinars.jpg",
-    title: "Workshops & Webinars",
-    description: "Interactive workshops by experts on trending topics.",
-    href: "/workshops-events",
   },
   {
     icon: ClipboardList,
@@ -260,12 +270,12 @@ export const TESTIMONIALS: Testimonial[] = [
 ];
 
 export const PARTNERS: Partner[] = [
-  { name: "Gujarat Biotech Association" },
-  { name: "Biocon Academy" },
-  { name: "SciGenom Labs" },
-  { name: "VNSGU" },
-  { name: "SVNIT Surat" },
-  { name: "BiTech Institute" },
+  { name: "Bhagwan Mahavir College of Basic & Applied Sciences" },
+  { name: "Bhagwan Mahavir College of Pharmacy" },
+  { name: "BMIP" },
+  // { name: "VNSGU" },
+  // { name: "SVNIT Surat" },
+  // { name: "BiTech Institute" },
 ];
 
 export const HERO_STATS = [
