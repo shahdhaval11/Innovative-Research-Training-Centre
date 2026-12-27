@@ -54,6 +54,22 @@ export default function InternshipRegistrationViewModal({
           <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Internship" value={registration.internshipName} />
             <Field label="Mode" value={registration.programMode} />
+            <Field
+              label="Path"
+              value={
+                registration.phaseLabel
+                  ? [registration.phaseLabel, registration.phaseTitle].filter(Boolean).join(" · ")
+                  : null
+              }
+            />
+            <Field
+              label="Fee Charged"
+              value={
+                registration.phaseAmount != null
+                  ? `₹${registration.phaseAmount.toLocaleString("en-IN")}`
+                  : null
+              }
+            />
             <Field label="Status" value={registration.status} />
             <Field label="Type" value={registration.type} />
           </div>

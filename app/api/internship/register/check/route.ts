@@ -5,17 +5,19 @@ import { findDuplicateInternshipRegistration } from "@/modules/internship/servic
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     internshipId?: string | number;
+    phaseDurationId?: string;
     email?: string;
     mobile?: string;
   } | null;
 
-  if (!body?.internshipId || !body.email || !body.mobile) {
+  if (!body?.internshipId || !body.phaseDurationId || !body.email || !body.mobile) {
     return NextResponse.json({ message: "Missing required fields." }, { status: 400 });
   }
 
   try {
     const fields = await findDuplicateInternshipRegistration(
       body.internshipId,
+      body.phaseDurationId,
       body.email,
       body.mobile,
     );

@@ -82,6 +82,53 @@ body {
   @apply inline-flex items-center gap-2 text-xs font-bold tracking-wider text-primary-700 uppercase;
 }
 
+/* A phase syllabus (CKEditor HTML) on the public site: bullet lists get a green check per item. */
+.syllabus-content {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.syllabus-content p {
+  margin: 0.5rem 0;
+}
+.syllabus-content h2,
+.syllabus-content h3 {
+  margin: 0.75rem 0 0.25rem;
+  font-weight: 700;
+  color: var(--color-secondary-800);
+}
+.syllabus-content a {
+  color: var(--color-primary-700);
+  text-decoration: underline;
+}
+.syllabus-content ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.syllabus-content ul {
+  list-style: none;
+  padding-left: 0;
+}
+.syllabus-content ul > li {
+  position: relative;
+  margin: 0.375rem 0;
+  padding-left: 1.75rem;
+}
+.syllabus-content ul > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.2em;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 9999px;
+  background: var(--color-primary-700)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 5 5 9-10'/%3E%3C/svg%3E")
+    center / 0.7rem no-repeat;
+}
+.syllabus-content ul ul {
+  margin-top: 0.25rem;
+}
+
 @keyframes float {
   0%,
   100% {

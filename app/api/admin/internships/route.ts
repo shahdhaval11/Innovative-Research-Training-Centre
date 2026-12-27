@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getAdminSession } from "@/lib/adminSession";
 import { parsePaginationParams } from "@/lib/pagination";
 import { parseInternshipFormData } from "@/modules/admin/services/internshipForm";
-import { internshipDurationExists } from "@/modules/admin/services/durationService";
+import { internshipDurationsExist } from "@/modules/admin/services/durationService";
 import {
   DuplicateSlugError,
   createInternship,
@@ -38,8 +38,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: parsed.error }, { status: 400 });
   }
 
-  if (!(await internshipDurationExists(parsed.data.duration))) {
-    return NextResponse.json({ message: "Selected duration does not exist." }, { status: 400 });
+  if (!(await internshipDurationsExist(parsed.data.phases.map((p) => p.durationId)))) {
+    return NextResponse.json(
+      { message: "A selected duration no longer exists. Refresh and try again." },
+      { status: 400 },
+    );
   }
 
   try {

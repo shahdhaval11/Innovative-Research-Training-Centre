@@ -13,6 +13,10 @@ type InternshipRegistrationDocument = {
   internshipId: number | string;
   internshipName: string;
   programMode: string | null;
+  // Not set on registrations made before internships had phases.
+  phaseLabel?: string | null;
+  phaseTitle?: string | null;
+  phaseAmount?: number | null;
   fullName: string;
   dob: string | null;
   gender: string;
@@ -40,6 +44,10 @@ export type InternshipRegistration = {
   internshipId: number | string;
   internshipName: string;
   programMode: string | null;
+  // Not set on registrations made before internships had phases.
+  phaseLabel?: string | null;
+  phaseTitle?: string | null;
+  phaseAmount?: number | null;
   fullName: string;
   dob: string | null;
   gender: string;
@@ -68,6 +76,9 @@ function toRegistration(doc: InternshipRegistrationDocument): InternshipRegistra
     internshipId: doc.internshipId,
     internshipName: doc.internshipName,
     programMode: doc.programMode,
+    phaseLabel: doc.phaseLabel ?? null,
+    phaseTitle: doc.phaseTitle ?? null,
+    phaseAmount: doc.phaseAmount ?? null,
     fullName: doc.fullName,
     dob: doc.dob,
     gender: doc.gender,

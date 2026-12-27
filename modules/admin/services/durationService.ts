@@ -113,11 +113,11 @@ export async function createDuration(data: {
   return toDuration(doc);
 }
 
-export async function internshipDurationExists(id: string): Promise<boolean> {
-  if (!ObjectId.isValid(id)) return false;
-  const db = await getDb();
-  const found = await db
+// True when every id is an existing internship duration (ids are expected to be distinct).
+export async function internshipDurationsExist(ids: string[]): Promise<boolean> {
+  if (ids.length === 0 || !ids.every((id) => ObjectId.isValid(id))) return false;
+  const found = await (await getDb())
     .collection<DurationDocument>(DURATION_COLLECTION_NAME)
-    .findOne({ _id: new ObjectId(id), type: "internship" }, { projection: { _id: 1 } });
-  return found !== null;
+    .countDocuments({ _id: { $in: ids.map((id) => new ObjectId(id)) }, type: "internship" });
+  return found === new Set(ids).size;
 }

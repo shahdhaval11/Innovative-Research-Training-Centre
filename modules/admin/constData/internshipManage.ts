@@ -31,6 +31,29 @@ export function formatFee(amount: number): string {
   return `₹${amount.toLocaleString("en-IN")}`;
 }
 
+// Limits on one phase, shared by the form and the API.
+export const PHASE_TITLE_MAX = 150;
+export const PHASE_TAGLINE_MAX = 100;
+export const PHASE_SYLLABUS_MAX = 20000; // characters of HTML
+
+// True when rich-text HTML has visible text (an emptied editor still leaves tags behind).
+export function hasRichText(html: string): boolean {
+  return html.replace(/<[^>]*>/g, "").replace(/&nbsp;|\u00a0/g, " ").trim().length > 0;
+}
+
+// One phase as the form sends it and the database stores it.
+export type InternshipPhaseInput = {
+  durationId: string; // _id of the linked document in the `duration` collection
+  title: string;
+  tagline: string; // optional; "" when not set
+  syllabus: string; // rich-text HTML from the editor
+};
+
+export type InternshipPhase = InternshipPhaseInput & {
+  durationLabel: string | null; // resolved from the linked duration; null if unlinked
+  durationAmount: number | null;
+};
+
 export type ManagedInternship = {
   id: string;
   internshipDomain: string;
@@ -39,15 +62,6 @@ export type ManagedInternship = {
   slug: string;
   description: string;
   image: string; // object URL for now
-  duration: string; // _id of the linked document in the `duration` collection
-  durationLabel: string | null; // resolved from the linked duration; null if unlinked
-  durationAmount: number | null;
+  phases: InternshipPhase[]; // in the order the admin saved them
+  startingFee: number | null; // lowest fee among the linked phases; null if none is linked
 };
-
-// Label and fee of the linked duration, or undefined when not linked yet.
-export function getInternshipDuration(
-  internship: Pick<ManagedInternship, "durationLabel" | "durationAmount">,
-): { label: string; fee: number } | undefined {
-  if (internship.durationLabel === null || internship.durationAmount === null) return undefined;
-  return { label: internship.durationLabel, fee: internship.durationAmount };
-}

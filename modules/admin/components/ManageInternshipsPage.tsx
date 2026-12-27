@@ -12,15 +12,11 @@ import {
   fetchInternships,
   updateInternship,
 } from "@/lib/redux/slices/internshipsSlice";
-import {
-  getInternshipDuration,
-  formatFee,
-  type ManagedInternship,
-} from "../constData/internshipManage";
+import { formatFee, type ManagedInternship } from "../constData/internshipManage";
 import { DEFAULT_PAGE_LIMIT } from "@/lib/pagination";
 import AdminPagination from "./AdminPagination";
 import ConfirmDeleteModal from "./ConfirmDeleteModal";
-import InternshipFormModal from "./InternshipFormModal";
+import InternshipFormModal, { type InternshipSaveData } from "./InternshipFormModal";
 import InternshipViewModal from "./InternshipViewModal";
 
 export default function ManageInternshipsPage() {
@@ -51,15 +47,14 @@ export default function ManageInternshipsPage() {
     setFormOpen(true);
   }
 
-  async function handleSave(data: Omit<ManagedInternship, "id" | "durationLabel" | "durationAmount">,
-    imageFile: File | null) {
+  async function handleSave(data: InternshipSaveData, imageFile: File | null) {
     const formData = new FormData();
     formData.set("internshipDomain", data.internshipDomain);
     formData.set("mode", data.mode);
     formData.set("track", data.track);
     formData.set("slug", data.slug);
     formData.set("description", data.description);
-    formData.set("duration", data.duration);
+    formData.set("phases", JSON.stringify(data.phases));
     if (imageFile) formData.set("image", imageFile);
 
     setSaving(true);
@@ -157,7 +152,7 @@ export default function ManageInternshipsPage() {
                     <th className="px-5 py-3 font-semibold">Track</th>
                     <th className="px-5 py-3 font-semibold">Domain</th>
                     <th className="px-5 py-3 font-semibold">Mode</th>
-                    <th className="px-5 py-3 font-semibold">Duration</th>
+                    <th className="px-5 py-3 font-semibold">Paths</th>
                     <th className="px-5 py-3 font-semibold">Fee</th>
                     <th className="px-5 py-3 font-semibold">
                       <span className="sr-only">Actions</span>
@@ -166,7 +161,9 @@ export default function ManageInternshipsPage() {
                 </thead>
                 <tbody className="divide-y divide-secondary-100">
                   {items.map((item) => {
-                    const duration = getInternshipDuration(item);
+                    const fees = item.phases.flatMap((p) =>
+                      p.durationAmount === null ? [] : [p.durationAmount],
+                    );
                     return (
                       <tr key={item.id} className="hover:bg-secondary-50">
                         <td className="px-5 py-3">
@@ -176,9 +173,23 @@ export default function ManageInternshipsPage() {
                         <td className="px-5 py-3 font-medium text-secondary-800">{item.track}</td>
                         <td className="px-5 py-3 text-secondary-600">{item.internshipDomain}</td>
                         <td className="px-5 py-3 text-secondary-600">{item.mode}</td>
-                        <td className="px-5 py-3 text-secondary-600">{duration?.label}</td>
-                        <td className="px-5 py-3 text-secondary-600">
-                          {duration && formatFee(duration.fee)}
+                        <td className="px-5 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {item.phases.map((p) => (
+                              <span
+                                key={p.durationId}
+                                className="rounded-full bg-secondary-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-secondary-700"
+                              >
+                                {p.durationLabel ?? "Unknown"}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
+                          {item.startingFee !== null &&
+                            (fees.length > 1
+                              ? `From ${formatFee(item.startingFee)}`
+                              : formatFee(item.startingFee))}
                         </td>
                         <td className="px-5 py-3 text-right whitespace-nowrap">
                           <button

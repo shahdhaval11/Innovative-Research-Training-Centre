@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getInternshipPhase } from "@/modules/admin/services/internshipService";
 import {
   DuplicateRegistrationError,
   registerInternshipApplication,
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   }
 
   const internshipId = readString(formData, "internshipId");
-  const internshipName = readString(formData, "internshipName");
+  const phaseDurationId = readString(formData, "phaseDurationId");
   const fullName = readString(formData, "fullName");
   const gender = readString(formData, "gender");
   const mobile = readString(formData, "mobile");
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
 
   if (
     !internshipId ||
-    !internshipName ||
+    !phaseDurationId ||
     !fullName ||
     !gender ||
     !mobile ||
@@ -49,11 +50,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Missing required fields." }, { status: 400 });
   }
 
+  // Name, mode and fee come from the database, not from the form.
+  const selected = await getInternshipPhase(internshipId, phaseDurationId).catch(() => null);
+  if (!selected) {
+    return NextResponse.json(
+      { message: "This internship path is no longer available. Please refresh and try again." },
+      { status: 400 },
+    );
+  }
+  const { internship, phase } = selected;
+
   try {
     const result = await registerInternshipApplication({
       internshipId,
-      internshipName,
-      programMode: readString(formData, "programMode"),
+      internshipName: internship.track,
+      programMode: internship.mode,
+      phaseDurationId,
+      phaseLabel: phase.durationLabel,
+      phaseTitle: phase.title,
+      phaseAmount: phase.durationAmount,
       fullName,
       dob: readString(formData, "dob"),
       gender,

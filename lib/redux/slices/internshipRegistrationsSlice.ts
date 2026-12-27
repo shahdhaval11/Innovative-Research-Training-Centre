@@ -7,6 +7,10 @@ export type InternshipRegistration = {
   internshipId: number | string;
   internshipName: string;
   programMode: string | null;
+  // Not set on registrations made before internships had phases.
+  phaseLabel?: string | null;
+  phaseTitle?: string | null;
+  phaseAmount?: number | null;
   fullName: string;
   dob: string | null;
   gender: string;

@@ -99,6 +99,7 @@ export default function InternshipRegistrationsPage() {
                     <th className="px-5 py-3 font-semibold">Mobile</th>
                     <th className="px-5 py-3 font-semibold">Email</th>
                     <th className="px-5 py-3 font-semibold">Internship</th>
+                    <th className="px-5 py-3 font-semibold">Path</th>
                     <th className="px-5 py-3 font-semibold">Mode</th>
                     <th className="px-5 py-3 font-semibold">Status</th>
                     <th className="px-5 py-3 font-semibold">Date</th>
@@ -116,6 +117,9 @@ export default function InternshipRegistrationsPage() {
                       <td className="px-5 py-3 text-secondary-600">{registration.mobile}</td>
                       <td className="px-5 py-3 text-secondary-600">{registration.email}</td>
                       <td className="px-5 py-3 text-secondary-600">{registration.internshipName}</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-secondary-600">
+                        {registration.phaseLabel ?? "-"}
+                      </td>
                       <td className="px-5 py-3 text-secondary-600">
                         {registration.programMode ?? "-"}
                       </td>

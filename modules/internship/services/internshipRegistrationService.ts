@@ -6,6 +6,12 @@ export type RegisterInternshipApplicationInput = {
   internshipId: number | string;
   internshipName: string;
   programMode: string | null;
+  // The phase applied for, copied from the internship at registration time so later
+  // edits to the internship or its fees don't change what this applicant paid for.
+  phaseDurationId: string;
+  phaseLabel: string;
+  phaseTitle: string;
+  phaseAmount: number;
   fullName: string;
   dob: string | null;
   gender: string;
@@ -58,14 +64,16 @@ export async function findDuplicateRegistration(
   return emailHit || mobileHit ? { email: !!emailHit, mobile: !!mobileHit } : null;
 }
 
+// A repeat is the same internship AND phase: the same student may go on to the next phase.
 export function findDuplicateInternshipRegistration(
   internshipId: string | number,
+  phaseDurationId: string,
   email: string,
   mobile: string,
 ) {
   return findDuplicateRegistration(
     COLLECTION_NAME,
-    { internshipId: { $in: [String(internshipId), Number(internshipId)] } },
+    { internshipId: { $in: [String(internshipId), Number(internshipId)] }, phaseDurationId },
     email,
     mobile,
   );
@@ -91,6 +99,7 @@ export async function registerInternshipApplication(
 ): Promise<{ id: string; paymentScreenshotPath: string }> {
   const duplicate = await findDuplicateInternshipRegistration(
     input.internshipId,
+    input.phaseDurationId,
     input.email,
     input.mobile,
   );
@@ -103,6 +112,10 @@ export async function registerInternshipApplication(
     internshipId: input.internshipId,
     internshipName: input.internshipName,
     programMode: input.programMode ?? null,
+    phaseDurationId: input.phaseDurationId,
+    phaseLabel: input.phaseLabel,
+    phaseTitle: input.phaseTitle,
+    phaseAmount: input.phaseAmount,
     fullName: input.fullName,
     dob: input.dob ?? null,
     gender: input.gender,

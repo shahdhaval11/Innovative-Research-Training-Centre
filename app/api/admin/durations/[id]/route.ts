@@ -38,7 +38,7 @@ export async function PUT(request: Request, ctx: RouteContext<"/api/admin/durati
 }
 
 // DELETE /api/admin/durations/:id
-// Refused while an internship still uses it: that internship would lose its duration and fee.
+// Refused while an internship still uses it: that phase would lose its duration and fee.
 export async function DELETE(_request: Request, ctx: RouteContext<"/api/admin/durations/[id]">) {
   const session = await getAdminSession();
 
@@ -51,7 +51,7 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/admin/du
   if (inUse > 0) {
     return NextResponse.json(
       {
-        message: `This duration is used by ${inUse} internship${inUse === 1 ? "" : "s"}. Change their duration first, then delete it.`,
+        message: `This duration is used by ${inUse} internship${inUse === 1 ? "" : "s"}. Remove this path from those internships first, then delete it.`,
       },
       { status: 409 },
     );

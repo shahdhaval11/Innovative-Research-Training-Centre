@@ -6,6 +6,7 @@ import { resolvePagination, type PaginationMeta, type PaginationParams } from "@
 import { DURATION_COLLECTION_NAME } from "./durationService";
 import {
   DEFAULT_INTERNSHIP_IMAGE,
+  type InternshipPhaseInput,
   type ManagedInternship,
 } from "../constData/internshipManage";
 
@@ -32,7 +33,7 @@ type InternshipDocument = {
   slug: string;
   description: string;
   image: string;
-  duration: string;
+  phases: InternshipPhaseInput[];
   createdAt: Date;
   updatedAt: Date;
 };
@@ -43,13 +44,14 @@ export type CreateInternshipInput = {
   track: string;
   slug: string;
   description: string;
-  duration: string;
+  phases: InternshipPhaseInput[];
   image: File | null;
 };
 
 type LinkedDuration = { duration: string; amount: string };
 
 // How many internships use each of the given duration ids (ids with none are left out).
+// An internship counts once per duration, however many of its phases use it.
 export async function countInternshipsByDuration(
   durationIds: string[],
 ): Promise<Map<string, number>> {
@@ -57,8 +59,11 @@ export async function countInternshipsByDuration(
   const rows = await (await getDb())
     .collection<InternshipDocument>(INTERNSHIP_COLLECTION_NAME)
     .aggregate<{ _id: string; count: number }>([
-      { $match: { duration: { $in: durationIds } } },
-      { $group: { _id: "$duration", count: { $sum: 1 } } },
+      { $match: { "phases.durationId": { $in: durationIds } } },
+      { $project: { ids: { $setUnion: ["$phases.durationId", []] } } },
+      { $unwind: "$ids" },
+      { $match: { ids: { $in: durationIds } } },
+      { $group: { _id: "$ids", count: { $sum: 1 } } },
     ])
     .toArray();
   return new Map(rows.map((row) => [row._id, row.count]));
@@ -66,7 +71,7 @@ export async function countInternshipsByDuration(
 
 // Looks up the linked `duration` documents for a batch of internships in one query.
 async function loadDurations(docs: InternshipDocument[]): Promise<Map<string, LinkedDuration>> {
-  const ids = [...new Set(docs.map((d) => d.duration))]
+  const ids = [...new Set(docs.flatMap((d) => d.phases.map((p) => p.durationId)))]
     .filter((id) => ObjectId.isValid(id))
     .map((id) => new ObjectId(id));
   if (ids.length === 0) return new Map();
@@ -82,7 +87,21 @@ function toInternship(
   doc: InternshipDocument,
   durations: Map<string, LinkedDuration>,
 ): ManagedInternship {
-  const linked = durations.get(doc.duration);
+  const phases = doc.phases.map((phase) => {
+    const linked = durations.get(phase.durationId);
+    return {
+      durationId: phase.durationId,
+      title: phase.title,
+      tagline: phase.tagline,
+      syllabus: phase.syllabus,
+      durationLabel: linked?.duration ?? null,
+      durationAmount: linked ? Number(linked.amount) : null,
+    };
+  });
+  const fees = phases
+    .map((p) => p.durationAmount)
+    .filter((fee): fee is number => fee !== null && !Number.isNaN(fee));
+
   return {
     id: doc._id.toString(),
     internshipDomain: doc.internshipDomain,
@@ -91,9 +110,8 @@ function toInternship(
     slug: doc.slug,
     description: doc.description,
     image: doc.image,
-    duration: doc.duration,
-    durationLabel: linked?.duration ?? null,
-    durationAmount: linked ? Number(linked.amount) : null,
+    phases,
+    startingFee: fees.length > 0 ? Math.min(...fees) : null,
   };
 }
 
@@ -153,6 +171,33 @@ export async function getInternships(
   return docs.map((doc) => toInternship(doc, durations));
 }
 
+// The internship and one of its phases, with the fee from Manage Duration. Registration uses
+// this, so the amount charged is the server's, never one sent by the browser.
+// Null if either is missing or the phase's duration no longer exists.
+export async function getInternshipPhase(
+  internshipId: string,
+  durationId: string,
+): Promise<{
+  internship: ManagedInternship;
+  phase: ManagedInternship["phases"][number] & { durationLabel: string; durationAmount: number };
+} | null> {
+  if (!ObjectId.isValid(internshipId)) return null;
+  const doc = await (await getDb())
+    .collection<InternshipDocument>(INTERNSHIP_COLLECTION_NAME)
+    .findOne({ _id: new ObjectId(internshipId) });
+  if (!doc) return null;
+
+  const internship = toInternship(doc, await loadDurations([doc]));
+  const phase = internship.phases.find((p) => p.durationId === durationId);
+  if (!phase || phase.durationLabel === null || phase.durationAmount === null) return null;
+  if (Number.isNaN(phase.durationAmount)) return null;
+
+  return {
+    internship,
+    phase: { ...phase, durationLabel: phase.durationLabel, durationAmount: phase.durationAmount },
+  };
+}
+
 // One page of internships for the admin list, newest first.
 export async function getInternshipsPage(
   params: PaginationParams,
@@ -198,7 +243,7 @@ export async function createInternship(
     slug: input.slug,
     description: input.description,
     image,
-    duration: input.duration,
+    phases: input.phases,
     createdAt: now,
     updatedAt: now,
   };
@@ -262,7 +307,7 @@ export async function updateInternship(
           track: input.track,
           slug: input.slug,
           description: input.description,
-          duration: input.duration,
+          phases: input.phases,
           image,
           updatedAt: new Date(),
         },

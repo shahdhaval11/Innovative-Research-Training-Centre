@@ -4,13 +4,9 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import Reveal from "@/components/ui/Reveal";
-import {
-  getInternshipDuration,
-  formatFee,
-  type ManagedInternship,
-} from "@/modules/admin/constData/internshipManage";
+import { formatFee, type ManagedInternship } from "@/modules/admin/constData/internshipManage";
 import ApplyNowModal from "@/components/common/ApplyNowModal";
-import InternshipDetailModal from "./InternshipDetailModal";
+import InternshipDetailModal, { bookablePhases, type BookablePhase } from "./InternshipDetailModal";
 import { INTERNSHIP_MODE_LABEL } from "../constData";
 import type { InternshipMode } from "../types";
 
@@ -35,7 +31,10 @@ export default function InternshipListPage({
   internships: ManagedInternship[];
 }) {
   const [detailOf, setDetailOf] = useState<ManagedInternship | null>(null);
-  const [applyFor, setApplyFor] = useState<ManagedInternship | null>(null);
+  const [applyFor, setApplyFor] = useState<{
+    internship: ManagedInternship;
+    phase: BookablePhase;
+  } | null>(null);
 
   return (
     <section className="section-py">
@@ -74,7 +73,9 @@ export default function InternshipListPage({
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {internships.map((item, index) => {
-              const duration = getInternshipDuration(item);
+              const phases = bookablePhases(item);
+              const fees = phases.map((p) => p.durationAmount);
+              const lowestFee = fees.length > 0 ? Math.min(...fees) : null;
               return (
                 <Reveal key={item.id} delay={(index % 3) * 100}>
                   <div className="group flex h-full flex-col overflow-hidden rounded-2xl border border-secondary-100 bg-white transition-all duration-300 hover:-translate-y-1.5 hover:shadow-xl">
@@ -86,9 +87,9 @@ export default function InternshipListPage({
                         sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
                         className="object-cover transition-transform duration-500 group-hover:scale-110"
                       />
-                      {duration && (
+                      {phases.length > 0 && (
                         <span className="absolute top-3 right-3 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold tracking-wide text-secondary-800 uppercase">
-                          {duration.label}
+                          {phases.length > 1 ? `${phases.length} Paths` : phases[0].durationLabel}
                         </span>
                       )}
                     </div>
@@ -100,10 +101,20 @@ export default function InternshipListPage({
                       <p className="mt-2 line-clamp-4 flex-1 text-sm leading-relaxed text-secondary-500">
                         {toPlainText(item.description)}
                       </p>
+                      {phases.length > 1 && (
+                        <p className="mt-3 text-xs font-semibold text-secondary-600">
+                          {phases.map((p) => p.durationLabel).join(" · ")}
+                        </p>
+                      )}
                       <div className="mt-4 flex items-center justify-between gap-3">
-                        {duration && (
+                        {lowestFee !== null && (
                           <span className="font-heading text-lg font-extrabold text-secondary-800">
-                            {formatFee(duration.fee)}
+                            {phases.length > 1 && (
+                              <span className="mr-1 text-xs font-semibold text-secondary-500">
+                                From
+                              </span>
+                            )}
+                            {formatFee(lowestFee)}
                           </span>
                         )}
                         <button
@@ -127,8 +138,8 @@ export default function InternshipListPage({
         <InternshipDetailModal
           internship={detailOf}
           onClose={() => setDetailOf(null)}
-          onApply={() => {
-            setApplyFor(detailOf);
+          onApply={(phase) => {
+            setApplyFor({ internship: detailOf, phase });
             setDetailOf(null);
           }}
         />
@@ -138,10 +149,16 @@ export default function InternshipListPage({
         <ApplyNowModal
           open
           onClose={() => setApplyFor(null)}
-          internshipId={applyFor.id}
-          programName={applyFor.track}
-          programMode={applyFor.mode}
-          amount={getInternshipDuration(applyFor)?.fee}
+          programName={`${applyFor.internship.track} · ${applyFor.phase.durationLabel}`}
+          programMode={applyFor.internship.mode}
+          // Shown on the payment step; the server charges the phase's fee from the database.
+          amount={applyFor.phase.durationAmount}
+          registrationFields={{
+            internshipId: applyFor.internship.id,
+            internshipName: applyFor.internship.track,
+            programMode: applyFor.internship.mode,
+            phaseDurationId: applyFor.phase.durationId,
+          }}
         />
       )}
     </section>
