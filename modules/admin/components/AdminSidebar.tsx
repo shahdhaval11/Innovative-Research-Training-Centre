@@ -245,7 +245,7 @@ export default function AdminSidebar() {
           )}
         >
           <div className="flex items-center justify-between p-4">
-            <Logo variant="dark" />
+            <Logo variant="dark" className="h-10" />
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
@@ -266,7 +266,7 @@ export default function AdminSidebar() {
       {/* Desktop: fixed sidebar */}
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col bg-secondary-800 text-white lg:flex">
         <div className="p-6">
-          <Logo variant="dark" />
+          <Logo variant="dark" className="h-10" />
         </div>
         <SidebarContent pathname={pathname} onLogout={handleLogout} />
       </aside>
